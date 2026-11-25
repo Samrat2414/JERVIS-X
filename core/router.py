@@ -60,8 +60,7 @@ def classify_command(command):
     if command.startswith("career offer negotiation "):
         return "JOB_APPLICATION"
 
-    if command.startswith("career compare offers "):
-        return "JOB_APPLICATION"
+
 
     if command.startswith("career background document update "):
         return "JOB_APPLICATION"

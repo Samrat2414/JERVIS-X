@@ -558,3 +558,9 @@ def test_routing_plan_selects_handler_for_job_application_interview_reminders():
     assert plan["handler"] == (
         "job_application_handlers.handle_get_application_interview_reminders"
     )
+
+
+def test_classify_command_identifies_career_offer_comparison():
+    assert classify_command(
+        "career compare offers Python Developer"
+    ) == "JOB_APPLICATION"
