@@ -1,3 +1,4 @@
+from contextlib import ExitStack
 from unittest.mock import patch
 
 from core.decision_intelligence import get_ranked_decisions
@@ -181,10 +182,36 @@ def test_v37_decision_is_not_duplicated():
 def test_v37_integration_is_deterministic():
     decision = _decision("High")
 
-    with _patch_v37(decision):
-        first = get_ranked_decisions()
+    dependencies = [
+        "get_system_health",
+        "get_alert_intelligence",
+        "get_productivity_intelligence",
+        "get_memory_intelligence",
+        "get_personal_assistant_intelligence",
+        "get_context_system_status",
+        "get_security_decision",
+        "get_confirmation_threat_decision",
+        "get_confirmation_threat_trend_decision",
+        "get_confirmation_threat_forecast_decision",
+        "get_confirmation_threat_forecast_calibration_decision",
+        "get_confirmation_threat_forecast_calibration_trend_decision",
+        "get_confirmation_threat_forecast_calibration_trend_forecast_calibration_decision",
+        "get_confirmation_threat_forecast_calibration_trend_forecast_calibration_trend_decision_intelligence",
+        "get_confirmation_threat_forecast_calibration_trend_forecast_calibration_trend_confidence_reliability_decision_intelligence",
+    ]
 
-    with _patch_v37(decision):
+    with ExitStack() as stack:
+        for dependency in dependencies:
+            stack.enter_context(
+                patch(
+                    f"{MODULE}.{dependency}",
+                    return_value={},
+                )
+            )
+
+        stack.enter_context(_patch_v37(decision))
+
+        first = get_ranked_decisions()
         second = get_ranked_decisions()
 
     first_v37 = _v37_decisions(first)
@@ -192,7 +219,6 @@ def test_v37_integration_is_deterministic():
 
     assert first_v37 == second_v37
     assert len(first_v37) == 1
-
 
 def test_global_v37_result_contains_only_ranking_fields():
     with _patch_v37(_decision("Medium")):

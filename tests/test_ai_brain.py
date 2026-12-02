@@ -1,0 +1,103 @@
+﻿import pytest
+
+from core import ai_brain
+
+
+@pytest.fixture(autouse=True)
+def reset_conversation_history():
+    ai_brain.clear_conversation()
+    yield
+    ai_brain.clear_conversation()
+
+
+def test_ask_ai_handles_empty_message():
+    assert ai_brain.ask_ai("   ") == "Please ask me something."
+
+
+def test_ask_ai_returns_response_and_updates_history(monkeypatch):
+    def fake_chat(**kwargs):
+        assert kwargs["model"] == ai_brain.MODEL_NAME
+        assert kwargs["think"] is False
+        return {"message": {"content": "  Hello from JERVIS!  "}}
+
+    monkeypatch.setattr(ai_brain.ollama, "chat", fake_chat)
+
+    result = ai_brain.ask_ai("Hello")
+
+    assert result == "Hello from JERVIS!"
+    assert ai_brain.conversation_history == [
+        {"role": "user", "content": "Hello"},
+        {"role": "assistant", "content": "Hello from JERVIS!"},
+    ]
+
+
+def test_ask_ai_handles_malformed_response(monkeypatch):
+    monkeypatch.setattr(
+        ai_brain.ollama,
+        "chat",
+        lambda **kwargs: {},
+    )
+
+    assert ai_brain.ask_ai("Hello") == "I could not generate an answer."
+    assert ai_brain.conversation_history == []
+
+
+def test_ask_ai_handles_empty_response(monkeypatch):
+    monkeypatch.setattr(
+        ai_brain.ollama,
+        "chat",
+        lambda **kwargs: {"message": {"content": "   "}},
+    )
+
+    assert ai_brain.ask_ai("Hello") == "I could not generate an answer."
+    assert ai_brain.conversation_history == []
+
+
+def test_ask_ai_does_not_expose_internal_exception(monkeypatch):
+    def failing_chat(**kwargs):
+        raise RuntimeError("private internal detail")
+
+    monkeypatch.setattr(ai_brain.ollama, "chat", failing_chat)
+
+    result = ai_brain.ask_ai("Hello")
+
+    assert "private internal detail" not in result
+    assert result == (
+        "Local AI is unavailable. "
+        "Check that Ollama is running and the model is installed."
+    )
+    assert ai_brain.conversation_history == []
+
+
+def test_ask_ai_limits_conversation_history(monkeypatch):
+    monkeypatch.setattr(
+        ai_brain.ollama,
+        "chat",
+        lambda **kwargs: {"message": {"content": "OK"}},
+    )
+
+    for index in range(7):
+        ai_brain.ask_ai(f"Message {index}")
+
+    assert len(ai_brain.conversation_history) == (
+        ai_brain.MAX_HISTORY_MESSAGES
+    )
+    assert ai_brain.conversation_history[-1] == {
+        "role": "assistant",
+        "content": "OK",
+    }
+
+
+def test_clear_conversation_removes_all_messages(monkeypatch):
+    monkeypatch.setattr(
+        ai_brain.ollama,
+        "chat",
+        lambda **kwargs: {"message": {"content": "Hello"}},
+    )
+
+    ai_brain.ask_ai("Hello")
+
+    result = ai_brain.clear_conversation()
+
+    assert result == "Conversation memory cleared."
+    assert ai_brain.conversation_history == []

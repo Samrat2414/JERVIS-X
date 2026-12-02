@@ -38,7 +38,22 @@ def ask_ai(user_message):
             think=False,
         )
 
-        answer = response["message"]["content"].strip()
+        message = (
+            response.get("message")
+            if isinstance(response, dict)
+            else None
+        )
+
+        content = (
+            message.get("content")
+            if isinstance(message, dict)
+            else None
+        )
+
+        if not isinstance(content, str):
+            return "I could not generate an answer."
+
+        answer = content.strip()
 
         if not answer:
             return "I could not generate an answer."
@@ -62,8 +77,11 @@ def ask_ai(user_message):
 
         return answer
 
-    except Exception as error:
-        return f"Local AI error: {error}"
+    except Exception:
+        return (
+            "Local AI is unavailable. "
+            "Check that Ollama is running and the model is installed."
+        )
 
 
 def clear_conversation():
