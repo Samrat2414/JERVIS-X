@@ -17,6 +17,9 @@ conversation_history = []
 
 
 def ask_ai(user_message):
+    if not isinstance(user_message, str):
+        return "Please provide a valid text message."
+
     user_message = user_message.strip()
 
     if not user_message:

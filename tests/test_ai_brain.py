@@ -124,3 +124,30 @@ def test_ask_ai_sends_previous_conversation_context(monkeypatch):
         {"role": "user", "content": "My name is Rahul."},
         {"role": "assistant", "content": "Nice to meet you, Rahul."},
     ]
+
+
+def test_ask_ai_rejects_none_input():
+    result = ai_brain.ask_ai(None)
+
+    assert result == "Please provide a valid text message."
+    assert ai_brain.conversation_history == []
+
+
+def test_ask_ai_rejects_non_string_input():
+    result = ai_brain.ask_ai(123)
+
+    assert result == "Please provide a valid text message."
+    assert ai_brain.conversation_history == []
+
+
+def test_ask_ai_handles_malformed_message_object(monkeypatch):
+    monkeypatch.setattr(
+        ai_brain.ollama,
+        "chat",
+        lambda **kwargs: {"message": "invalid"},
+    )
+
+    result = ai_brain.ask_ai("Hello")
+
+    assert result == "I could not generate an answer."
+    assert ai_brain.conversation_history == []
