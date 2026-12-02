@@ -1,4 +1,4 @@
-﻿import pytest
+import pytest
 
 from core import ai_brain
 
@@ -101,3 +101,26 @@ def test_clear_conversation_removes_all_messages(monkeypatch):
 
     assert result == "Conversation memory cleared."
     assert ai_brain.conversation_history == []
+
+def test_ask_ai_sends_previous_conversation_context(monkeypatch):
+    captured_messages = []
+
+    def fake_chat(**kwargs):
+        captured_messages.append(kwargs["messages"])
+        answer = (
+            "Nice to meet you, Rahul."
+            if len(captured_messages) == 1
+            else "Your name is Rahul."
+        )
+        return {"message": {"content": answer}}
+
+    monkeypatch.setattr(ai_brain.ollama, "chat", fake_chat)
+
+    ai_brain.ask_ai("My name is Rahul.")
+    result = ai_brain.ask_ai("What is my name?")
+
+    assert result == "Your name is Rahul."
+    assert captured_messages[1][1:3] == [
+        {"role": "user", "content": "My name is Rahul."},
+        {"role": "assistant", "content": "Nice to meet you, Rahul."},
+    ]

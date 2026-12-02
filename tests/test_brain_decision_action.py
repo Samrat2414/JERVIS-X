@@ -1398,3 +1398,18 @@ def test_confirmation_forecast_brain_route_is_read_only(monkeypatch):
     assert "Human Review Required: True" in result
     assert "read-only" in result
     assert "Automatic security execution is disabled." in result
+
+
+def test_unknown_command_routes_to_ai_fallback(monkeypatch):
+    captured = {}
+
+    def fake_ask_ai(message):
+        captured["message"] = message
+        return "AI fallback response."
+
+    monkeypatch.setattr(brain, "ask_ai", fake_ask_ai)
+
+    result = brain.process_command("Tell Me Something New")
+
+    assert result == "AI fallback response."
+    assert captured["message"] == "Tell Me Something New"
