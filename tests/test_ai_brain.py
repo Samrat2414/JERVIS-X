@@ -151,3 +151,63 @@ def test_ask_ai_handles_malformed_message_object(monkeypatch):
 
     assert result == "I could not generate an answer."
     assert ai_brain.conversation_history == []
+
+
+@pytest.mark.parametrize(
+    "malformed_response",
+    [None, [], "invalid response"],
+)
+def test_ask_ai_handles_invalid_top_level_response(
+    monkeypatch, malformed_response
+):
+    monkeypatch.setattr(
+        ai_brain.ollama,
+        "chat",
+        lambda **kwargs: malformed_response,
+    )
+
+    result = ai_brain.ask_ai("Hello")
+
+    assert result == "I could not generate an answer."
+    assert ai_brain.conversation_history == []
+
+
+@pytest.mark.parametrize(
+    "invalid_content",
+    [123, [], {}],
+)
+def test_ask_ai_rejects_non_string_response_content(
+    monkeypatch, invalid_content
+):
+    monkeypatch.setattr(
+        ai_brain.ollama,
+        "chat",
+        lambda **kwargs: {"message": {"content": invalid_content}},
+    )
+
+    result = ai_brain.ask_ai("Hello")
+
+    assert result == "I could not generate an answer."
+    assert ai_brain.conversation_history == []
+
+
+def test_ask_ai_preserves_history_after_invalid_response(monkeypatch):
+    monkeypatch.setattr(
+        ai_brain.ollama,
+        "chat",
+        lambda **kwargs: {"message": {"content": "Previous answer"}},
+    )
+
+    ai_brain.ask_ai("First message")
+    previous_history = list(ai_brain.conversation_history)
+
+    monkeypatch.setattr(
+        ai_brain.ollama,
+        "chat",
+        lambda **kwargs: None,
+    )
+
+    result = ai_brain.ask_ai("Second message")
+
+    assert result == "I could not generate an answer."
+    assert ai_brain.conversation_history == previous_history
