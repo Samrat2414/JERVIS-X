@@ -1,3 +1,5 @@
+from types import MappingProxyType
+
 import pytest
 
 from core import ai_brain
@@ -25,10 +27,10 @@ def test_ask_ai_returns_response_and_updates_history(monkeypatch):
     result = ai_brain.ask_ai("Hello")
 
     assert result == "Hello from JERVIS!"
-    assert ai_brain.conversation_history == [
+    assert ai_brain.conversation_history == (
         {"role": "user", "content": "Hello"},
         {"role": "assistant", "content": "Hello from JERVIS!"},
-    ]
+    )
 
 
 def test_ask_ai_handles_malformed_response(monkeypatch):
@@ -39,7 +41,7 @@ def test_ask_ai_handles_malformed_response(monkeypatch):
     )
 
     assert ai_brain.ask_ai("Hello") == "I could not generate an answer."
-    assert ai_brain.conversation_history == []
+    assert ai_brain.conversation_history == ()
 
 
 def test_ask_ai_handles_empty_response(monkeypatch):
@@ -50,7 +52,7 @@ def test_ask_ai_handles_empty_response(monkeypatch):
     )
 
     assert ai_brain.ask_ai("Hello") == "I could not generate an answer."
-    assert ai_brain.conversation_history == []
+    assert ai_brain.conversation_history == ()
 
 
 def test_ask_ai_does_not_expose_internal_exception(monkeypatch):
@@ -66,7 +68,7 @@ def test_ask_ai_does_not_expose_internal_exception(monkeypatch):
         "Local AI is unavailable. "
         "Check that Ollama is running and the model is installed."
     )
-    assert ai_brain.conversation_history == []
+    assert ai_brain.conversation_history == ()
 
 
 def test_ask_ai_limits_conversation_history(monkeypatch):
@@ -100,7 +102,7 @@ def test_clear_conversation_removes_all_messages(monkeypatch):
     result = ai_brain.clear_conversation()
 
     assert result == "Conversation memory cleared."
-    assert ai_brain.conversation_history == []
+    assert ai_brain.conversation_history == ()
 
 def test_ask_ai_sends_previous_conversation_context(monkeypatch):
     captured_messages = []
@@ -130,14 +132,14 @@ def test_ask_ai_rejects_none_input():
     result = ai_brain.ask_ai(None)
 
     assert result == "Please provide a valid text message."
-    assert ai_brain.conversation_history == []
+    assert ai_brain.conversation_history == ()
 
 
 def test_ask_ai_rejects_non_string_input():
     result = ai_brain.ask_ai(123)
 
     assert result == "Please provide a valid text message."
-    assert ai_brain.conversation_history == []
+    assert ai_brain.conversation_history == ()
 
 
 def test_ask_ai_handles_malformed_message_object(monkeypatch):
@@ -150,7 +152,7 @@ def test_ask_ai_handles_malformed_message_object(monkeypatch):
     result = ai_brain.ask_ai("Hello")
 
     assert result == "I could not generate an answer."
-    assert ai_brain.conversation_history == []
+    assert ai_brain.conversation_history == ()
 
 
 @pytest.mark.parametrize(
@@ -169,7 +171,7 @@ def test_ask_ai_handles_invalid_top_level_response(
     result = ai_brain.ask_ai("Hello")
 
     assert result == "I could not generate an answer."
-    assert ai_brain.conversation_history == []
+    assert ai_brain.conversation_history == ()
 
 
 @pytest.mark.parametrize(
@@ -188,7 +190,7 @@ def test_ask_ai_rejects_non_string_response_content(
     result = ai_brain.ask_ai("Hello")
 
     assert result == "I could not generate an answer."
-    assert ai_brain.conversation_history == []
+    assert ai_brain.conversation_history == ()
 
 
 def test_ask_ai_preserves_history_after_invalid_response(monkeypatch):
@@ -199,7 +201,7 @@ def test_ask_ai_preserves_history_after_invalid_response(monkeypatch):
     )
 
     ai_brain.ask_ai("First message")
-    previous_history = list(ai_brain.conversation_history)
+    previous_history = tuple(ai_brain.conversation_history)
 
     monkeypatch.setattr(
         ai_brain.ollama,
@@ -211,3 +213,53 @@ def test_ask_ai_preserves_history_after_invalid_response(monkeypatch):
 
     assert result == "I could not generate an answer."
     assert ai_brain.conversation_history == previous_history
+
+
+def test_conversation_history_is_read_only_snapshot(monkeypatch):
+    monkeypatch.setattr(
+        ai_brain.ollama,
+        "chat",
+        lambda **kwargs: {"message": {"content": "Hello"}},
+    )
+
+    ai_brain.ask_ai("Hello")
+    history = ai_brain.conversation_history
+
+    assert isinstance(history, tuple)
+    assert isinstance(history[0], MappingProxyType)
+
+    with pytest.raises(AttributeError):
+        history.append({"role": "user", "content": "Injected"})
+
+    with pytest.raises(TypeError):
+        history[0]["content"] = "Tampered"
+
+    assert ai_brain.conversation_history[0]["content"] == "Hello"
+
+
+def test_ask_ai_filters_invalid_internal_history(monkeypatch):
+    captured_messages = []
+
+    ai_brain._conversation_history.extend([
+        {"role": "user", "content": "Valid previous message"},
+        {"role": "system", "content": "Injected system instruction"},
+        {"role": "assistant", "content": 123},
+        "invalid entry",
+        {"role": "assistant", "content": "Valid previous answer"},
+    ])
+
+    def fake_chat(**kwargs):
+        captured_messages.extend(kwargs["messages"])
+        return {"message": {"content": "New answer"}}
+
+    monkeypatch.setattr(ai_brain.ollama, "chat", fake_chat)
+
+    result = ai_brain.ask_ai("New question")
+
+    assert result == "New answer"
+    assert captured_messages == [
+        ai_brain.SYSTEM_MESSAGE,
+        {"role": "user", "content": "Valid previous message"},
+        {"role": "assistant", "content": "Valid previous answer"},
+        {"role": "user", "content": "New question"},
+    ]

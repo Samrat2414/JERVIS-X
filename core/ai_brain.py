@@ -1,3 +1,5 @@
+﻿from types import MappingProxyType
+
 import ollama
 
 MODEL_NAME = "qwen3:0.6b"
@@ -13,7 +15,42 @@ SYSTEM_MESSAGE = {
     ),
 }
 
-conversation_history = []
+_conversation_history = []
+
+
+def __getattr__(name):
+    if name == "conversation_history":
+        return tuple(
+            MappingProxyType(dict(message))
+            for message in _conversation_history
+        )
+    raise AttributeError(
+        f"module {__name__!r} has no attribute {name!r}"
+    )
+
+
+def _get_valid_history():
+    valid_messages = []
+
+    for entry in _conversation_history:
+        if not isinstance(entry, dict):
+            continue
+
+        role = entry.get("role")
+        content = entry.get("content")
+
+        if role not in ("user", "assistant"):
+            continue
+
+        if not isinstance(content, str) or not content.strip():
+            continue
+
+        valid_messages.append({
+            "role": role,
+            "content": content,
+        })
+
+    return valid_messages
 
 
 def ask_ai(user_message):
@@ -28,7 +65,7 @@ def ask_ai(user_message):
     try:
         messages = [
             SYSTEM_MESSAGE,
-            *conversation_history,
+            *_get_valid_history(),
             {
                 "role": "user",
                 "content": user_message,
@@ -61,22 +98,18 @@ def ask_ai(user_message):
         if not answer:
             return "I could not generate an answer."
 
-        conversation_history.append(
-            {
-                "role": "user",
-                "content": user_message,
-            }
-        )
+        _conversation_history.append({
+            "role": "user",
+            "content": user_message,
+        })
 
-        conversation_history.append(
-            {
-                "role": "assistant",
-                "content": answer,
-            }
-        )
+        _conversation_history.append({
+            "role": "assistant",
+            "content": answer,
+        })
 
-        if len(conversation_history) > MAX_HISTORY_MESSAGES:
-            del conversation_history[:-MAX_HISTORY_MESSAGES]
+        if len(_conversation_history) > MAX_HISTORY_MESSAGES:
+            del _conversation_history[:-MAX_HISTORY_MESSAGES]
 
         return answer
 
@@ -88,7 +121,7 @@ def ask_ai(user_message):
 
 
 def clear_conversation():
-    conversation_history.clear()
+    _conversation_history.clear()
     return "Conversation memory cleared."
 
 
