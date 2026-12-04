@@ -263,3 +263,27 @@ def test_ask_ai_filters_invalid_internal_history(monkeypatch):
         {"role": "assistant", "content": "Valid previous answer"},
         {"role": "user", "content": "New question"},
     ]
+
+
+def test_ask_ai_preserves_history_after_ollama_exception(monkeypatch):
+    monkeypatch.setattr(
+        ai_brain.ollama,
+        "chat",
+        lambda **kwargs: {"message": {"content": "Previous answer"}},
+    )
+    ai_brain.ask_ai("First message")
+    previous_history = tuple(ai_brain.conversation_history)
+
+    def failing_chat(**kwargs):
+        raise RuntimeError("private internal detail")
+
+    monkeypatch.setattr(ai_brain.ollama, "chat", failing_chat)
+
+    result = ai_brain.ask_ai("Second message")
+
+    assert result == (
+        "Local AI is unavailable. "
+        "Check that Ollama is running and the model is installed."
+    )
+    assert "private internal detail" not in result
+    assert ai_brain.conversation_history == previous_history
