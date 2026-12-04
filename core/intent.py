@@ -74,18 +74,60 @@ def detect_intent(command):
 
     cleaned = " ".join(cleaned.split())
 
-    # Reject negated commands before matching system actions.
-    words = cleaned.split()
+    # Reject actions negated within the same sentence clause.
+    normalized = cleaned.replace("\u2019", "'")
+    normalized = (
+        normalized
+        .replace(";", ",")
+        .replace(":", ",")
+    )
 
-    if (
-        "don't" in words
-        or "never" in words
-        or any(
-            words[index:index + 2] == ["do", "not"]
-            for index in range(len(words) - 1)
+    action_phrases = [
+        "open youtube",
+        "open google",
+        "open calculator",
+        "open notepad",
+        "increase volume",
+        "volume up",
+        "decrease volume",
+        "volume down",
+    ]
+
+    for clause in normalized.split(","):
+        clause_words = (
+            clause
+            .replace(".", " ")
+            .replace("!", " ")
+            .replace("?", " ")
+            .split()
         )
-    ):
-        return None, cleaned
+
+        for phrase in action_phrases:
+            action_words = phrase.split()
+
+            for index in range(
+                len(clause_words) - len(action_words) + 1
+            ):
+                if clause_words[
+                    index:index + len(action_words)
+                ] != action_words:
+                    continue
+
+                preceding_words = clause_words[:index]
+
+                if (
+                    "don't" in preceding_words
+                    or "dont" in preceding_words
+                    or "never" in preceding_words
+                    or any(
+                        preceding_words[position:position + 2]
+                        == ["do", "not"]
+                        for position in range(
+                            len(preceding_words) - 1
+                        )
+                    )
+                ):
+                    return None, cleaned
 
     # Greetings
     if cleaned in [

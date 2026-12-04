@@ -150,3 +150,30 @@ def test_detect_intent_rejects_negation_before_action_phrase():
         None,
         "i don't want to open youtube",
     )
+
+def test_detect_intent_rejects_curly_apostrophe_negation():
+    assert detect_intent("don\u2019t open youtube") == (
+        None,
+        "don\u2019t open youtube",
+    )
+
+
+def test_detect_intent_allows_action_after_dont_mind():
+    assert detect_intent("I don't mind, open youtube") == (
+        "open_youtube",
+        None,
+    )
+
+
+def test_detect_intent_allows_action_after_never_mind():
+    assert detect_intent("never mind, open calculator") == (
+        "open_calculator",
+        None,
+    )
+
+
+def test_detect_intent_allows_action_after_do_not_mind():
+    assert detect_intent("I do not mind, increase volume") == (
+        "volume_up",
+        None,
+    )
