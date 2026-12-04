@@ -74,6 +74,19 @@ def detect_intent(command):
 
     cleaned = " ".join(cleaned.split())
 
+    # Reject negated commands before matching system actions.
+    words = cleaned.split()
+
+    if (
+        "don't" in words
+        or "never" in words
+        or any(
+            words[index:index + 2] == ["do", "not"]
+            for index in range(len(words) - 1)
+        )
+    ):
+        return None, cleaned
+
     # Greetings
     if cleaned in [
         "hello",

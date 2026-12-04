@@ -78,6 +78,8 @@ def test_detect_intent_recognizes_greeting_with_trailing_filler():
         "greeting",
         None,
     )
+
+
 def test_detect_intent_handles_none_input():
     assert detect_intent(None) == (None, "")
 
@@ -92,3 +94,59 @@ def test_detect_intent_handles_empty_string():
 
 def test_detect_intent_handles_whitespace_only_input():
     assert detect_intent("   ") == (None, "")
+
+
+def test_detect_intent_rejects_dont_open_youtube():
+    assert detect_intent("don't open youtube") == (
+        None,
+        "don't open youtube",
+    )
+
+
+def test_detect_intent_rejects_do_not_open_google():
+    assert detect_intent("do not open google") == (
+        None,
+        "do not open google",
+    )
+
+
+def test_detect_intent_rejects_dont_open_calculator():
+    assert detect_intent("don't open calculator") == (
+        None,
+        "don't open calculator",
+    )
+
+
+def test_detect_intent_rejects_dont_increase_volume():
+    assert detect_intent("don't increase volume") == (
+        None,
+        "don't increase volume",
+    )
+
+
+def test_detect_intent_rejects_dont_decrease_volume_with_filler():
+    assert detect_intent("please don't decrease volume") == (
+        None,
+        "don't decrease volume",
+    )
+
+
+def test_detect_intent_still_recognizes_volume_up():
+    assert detect_intent("volume up") == (
+        "volume_up",
+        None,
+    )
+
+
+def test_detect_intent_preserves_negation_inside_search_query():
+    assert detect_intent("search Google for don't open youtube") == (
+        "search_google",
+        "don't open youtube",
+    )
+
+
+def test_detect_intent_rejects_negation_before_action_phrase():
+    assert detect_intent("I don't want to open youtube") == (
+        None,
+        "i don't want to open youtube",
+    )
