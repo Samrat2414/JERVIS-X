@@ -68,3 +68,43 @@ def test_get_intent_system_status_contains_expected_checks():
         "Needs Attention",
         "Critical",
     }
+
+
+def test_normalize_intent_result_handles_tuple():
+    result = intelligence._normalize_intent_result(
+        ("GREETING", None)
+    )
+
+    assert result == ("greeting", None)
+
+
+def test_normalize_intent_result_handles_list():
+    result = intelligence._normalize_intent_result(
+        ["SEARCH_YOUTUBE", "Python"]
+    )
+
+    assert result == ("search_youtube", "Python")
+
+
+def test_normalize_intent_result_handles_dictionary():
+    result = intelligence._normalize_intent_result(
+        {"intent": "SEARCH_GOOGLE", "query": "Python"}
+    )
+
+    assert result == ("search_google", "Python")
+
+
+def test_normalize_intent_result_handles_empty_sequences():
+    assert intelligence._normalize_intent_result(()) == ("unknown", None)
+    assert intelligence._normalize_intent_result([]) == ("unknown", None)
+
+
+def test_normalize_intent_result_handles_none():
+    assert intelligence._normalize_intent_result(None) == ("unknown", None)
+
+
+def test_normalize_intent_result_handles_string():
+    assert intelligence._normalize_intent_result("GREETING") == (
+        "greeting",
+        None,
+    )
