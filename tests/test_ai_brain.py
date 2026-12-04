@@ -287,3 +287,44 @@ def test_ask_ai_preserves_history_after_ollama_exception(monkeypatch):
     )
     assert "private internal detail" not in result
     assert ai_brain.conversation_history == previous_history
+
+
+def test_ask_ai_sends_only_latest_history_after_limit(monkeypatch):
+    captured_messages = []
+
+    def fake_chat(**kwargs):
+        captured_messages.clear()
+        captured_messages.extend(kwargs["messages"])
+        user_message = kwargs["messages"][-1]["content"]
+        return {"message": {"content": f"Answer for {user_message}"}}
+
+    monkeypatch.setattr(ai_brain.ollama, "chat", fake_chat)
+
+    for index in range(7):
+        ai_brain.ask_ai(f"Message {index}")
+
+    result = ai_brain.ask_ai("Message 7")
+
+    expected_history = []
+    for index in range(2, 7):
+        expected_history.extend([
+            {"role": "user", "content": f"Message {index}"},
+            {
+                "role": "assistant",
+                "content": f"Answer for Message {index}",
+            },
+        ])
+
+    assert result == "Answer for Message 7"
+    assert captured_messages == [
+        ai_brain.SYSTEM_MESSAGE,
+        *expected_history,
+        {"role": "user", "content": "Message 7"},
+    ]
+    assert len(ai_brain.conversation_history) == (
+        ai_brain.MAX_HISTORY_MESSAGES
+    )
+    assert ai_brain.conversation_history[0]["content"] == "Message 3"
+    assert ai_brain.conversation_history[-1]["content"] == (
+        "Answer for Message 7"
+    )
