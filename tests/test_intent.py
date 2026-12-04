@@ -45,3 +45,23 @@ def test_detect_intent_preserves_unknown_command():
         None,
         "something completely unknown",
     )
+
+def test_detect_intent_preserves_please_inside_google_search_query():
+    assert detect_intent("search Google for please help me") == (
+        "search_google",
+        "please help me",
+    )
+
+
+def test_detect_intent_preserves_jervis_inside_youtube_search_query():
+    assert detect_intent("search YouTube for Jervis project") == (
+        "search_youtube",
+        "jervis project",
+    )
+
+
+def test_detect_intent_removes_leading_fillers_without_changing_search_query():
+    assert detect_intent("Jervis, please search Google for please help me") == (
+        "search_google",
+        "please help me",
+    )

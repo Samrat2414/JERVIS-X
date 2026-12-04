@@ -11,6 +11,35 @@ def detect_intent(command):
         "for me",
     ]
 
+    # Extract search queries before removing fillers from the command.
+    # Fillers are removed only from the beginning, never from the query.
+    search_command = " ".join(command.split())
+
+    while search_command:
+        search_command = search_command.lstrip(" ,.!?")
+        for filler in fillers:
+            if search_command.startswith(filler) and (
+                len(search_command) == len(filler)
+                or search_command[len(filler)].isspace()
+                or search_command[len(filler)] in ",.!?"
+            ):
+                search_command = search_command[len(filler):]
+                break
+        else:
+            break
+
+    search_command = " ".join(search_command.split())
+
+    if search_command.startswith("search youtube for "):
+        query = search_command[len("search youtube for "):].strip()
+        if query:
+            return "search_youtube", query
+
+    if search_command.startswith("search google for "):
+        query = search_command[len("search google for "):].strip()
+        if query:
+            return "search_google", query
+
     cleaned = command
 
     for filler in fillers:
