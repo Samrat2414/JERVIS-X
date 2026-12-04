@@ -40,10 +40,34 @@ def detect_intent(command):
         if query:
             return "search_google", query
 
-    cleaned = command
+    # Remove fillers only from command boundaries.
+    cleaned = " ".join(command.split())
 
-    for filler in fillers:
-        cleaned = cleaned.replace(filler, "")
+    while cleaned:
+        cleaned = cleaned.lstrip(" ,.!?")
+        for filler in fillers:
+            if cleaned.startswith(filler) and (
+                len(cleaned) == len(filler)
+                or cleaned[len(filler)].isspace()
+                or cleaned[len(filler)] in ",.!?"
+            ):
+                cleaned = cleaned[len(filler):]
+                break
+        else:
+            break
+
+    while cleaned:
+        cleaned = cleaned.rstrip(" ,.!?")
+        for filler in fillers:
+            if cleaned.endswith(filler) and (
+                len(cleaned) == len(filler)
+                or cleaned[-len(filler) - 1].isspace()
+                or cleaned[-len(filler) - 1] in ",.!?"
+            ):
+                cleaned = cleaned[:-len(filler)]
+                break
+        else:
+            break
 
     cleaned = " ".join(cleaned.split())
 
@@ -61,6 +85,7 @@ def detect_intent(command):
     # Time
     if cleaned in [
         "time",
+        "the time",
         "current time",
         "what time is it",
         "what is the time",

@@ -65,3 +65,16 @@ def test_detect_intent_removes_leading_fillers_without_changing_search_query():
         "search_google",
         "please help me",
     )
+
+def test_detect_intent_recognizes_time_with_leading_fillers():
+    assert detect_intent("Jervis, tell me the time") == (
+        "time",
+        None,
+    )
+
+
+def test_detect_intent_recognizes_greeting_with_trailing_filler():
+    assert detect_intent("hello please") == (
+        "greeting",
+        None,
+    )
