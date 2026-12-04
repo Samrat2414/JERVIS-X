@@ -1,4 +1,7 @@
 def detect_intent(command):
+    if not isinstance(command, str):
+        return None, ""
+
     command = command.lower().strip()
 
     fillers = [

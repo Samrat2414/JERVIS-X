@@ -78,3 +78,17 @@ def test_detect_intent_recognizes_greeting_with_trailing_filler():
         "greeting",
         None,
     )
+def test_detect_intent_handles_none_input():
+    assert detect_intent(None) == (None, "")
+
+
+def test_detect_intent_handles_numeric_input():
+    assert detect_intent(123) == (None, "")
+
+
+def test_detect_intent_handles_empty_string():
+    assert detect_intent("") == (None, "")
+
+
+def test_detect_intent_handles_whitespace_only_input():
+    assert detect_intent("   ") == (None, "")
