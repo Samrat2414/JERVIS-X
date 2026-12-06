@@ -177,3 +177,65 @@ def test_detect_intent_allows_action_after_do_not_mind():
         "volume_up",
         None,
     )
+
+
+def test_detect_intent_rejects_past_tense_action_mention():
+    assert detect_intent("I watched someone open youtube yesterday") == (
+        None,
+        "i watched someone open youtube yesterday",
+    )
+
+
+def test_detect_intent_rejects_discussion_of_action_phrase():
+    assert detect_intent("the phrase open youtube appears in my notes") == (
+        None,
+        "the phrase open youtube appears in my notes",
+    )
+
+
+def test_detect_intent_recognizes_natural_language_open_request():
+    assert detect_intent("I want you to open youtube") == (
+        "open_youtube",
+        None,
+    )
+
+
+def test_detect_intent_recognizes_polite_open_request():
+    assert detect_intent("please open youtube when you can") == (
+        "open_youtube",
+        None,
+    )
+
+
+def test_detect_intent_recognizes_google_open_request():
+    assert detect_intent("I want you to open google") == (
+        "open_google",
+        None,
+    )
+
+def test_detect_intent_rejects_youtube_name_prefix():
+    assert detect_intent("open youtubeish") == (
+        None,
+        "open youtubeish",
+    )
+
+
+def test_detect_intent_rejects_google_name_prefix():
+    assert detect_intent("open googleplus") == (
+        None,
+        "open googleplus",
+    )
+
+
+def test_detect_intent_rejects_calculator_name_prefix():
+    assert detect_intent("open calculatorapp") == (
+        None,
+        "open calculatorapp",
+    )
+
+
+def test_detect_intent_rejects_notepad_name_prefix():
+    assert detect_intent("open notepadplus") == (
+        None,
+        "open notepadplus",
+    )

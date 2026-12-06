@@ -1,3 +1,6 @@
+import re
+
+
 def detect_intent(command):
     if not isinstance(command, str):
         return None, ""
@@ -175,17 +178,40 @@ def detect_intent(command):
         return "system_info", None
 
     # Websites / applications
-    if "open youtube" in cleaned:
-        return "open_youtube", None
+    command_prefixes = (
+        "",
+        "i want you to ",
+        "i want to ",
+        "i need you to ",
+        "please ",
+        "can you ",
+        "could you ",
+        "would you ",
+    )
 
-    if "open google" in cleaned:
-        return "open_google", None
+    command_candidates = [cleaned]
 
-    if "open calculator" in cleaned:
-        return "open_calculator", None
+    if "," in cleaned:
+        command_candidates.append(cleaned.rsplit(",", 1)[-1].strip())
 
-    if "open notepad" in cleaned:
-        return "open_notepad", None
+    for original_candidate in command_candidates:
+        for prefix in command_prefixes:
+            candidate = original_candidate
+
+            if prefix and candidate.startswith(prefix):
+                candidate = candidate[len(prefix):]
+
+            if re.match(r"^open youtube(?:\s|$)", candidate):
+                return "open_youtube", None
+
+            if re.match(r"^open google(?:\s|$)", candidate):
+                return "open_google", None
+
+            if re.match(r"^open calculator(?:\s|$)", candidate):
+                return "open_calculator", None
+
+            if re.match(r"^open notepad(?:\s|$)", candidate):
+                return "open_notepad", None
 
     # Volume
     if (
