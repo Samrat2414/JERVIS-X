@@ -281,3 +281,47 @@ def test_detect_intent_rejects_notepad_name_prefix():
         None,
         "open notepadplus",
     )
+
+
+def test_detect_intent_rejects_discussion_of_battery_status():
+    assert detect_intent("I heard someone mention battery status") == (
+        None,
+        "i heard someone mention battery status",
+    )
+
+
+def test_detect_intent_rejects_battery_status_update():
+    assert detect_intent("battery status update") == (
+        None,
+        "battery status update",
+    )
+
+
+def test_detect_intent_recognizes_battery_status():
+    assert detect_intent("battery status") == ("battery_status", None)
+
+
+def test_detect_intent_recognizes_battery():
+    assert detect_intent("battery") == ("battery_status", None)
+
+
+def test_detect_intent_rejects_discussion_of_wifi_status():
+    assert detect_intent("the wifi status phrase is in my notes") == (
+        None,
+        "the wifi status phrase is in my notes",
+    )
+
+
+def test_detect_intent_rejects_wifi_status_update():
+    assert detect_intent("wifi status update") == (
+        None,
+        "wifi status update",
+    )
+
+
+def test_detect_intent_recognizes_wifi_status():
+    assert detect_intent("wifi status") == ("wifi_status", None)
+
+
+def test_detect_intent_recognizes_hyphenated_wifi_status():
+    assert detect_intent("wi-fi status") == ("wifi_status", None)

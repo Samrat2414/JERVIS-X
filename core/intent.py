@@ -239,18 +239,36 @@ def detect_intent(command):
                 return "volume_down", None
 
     # Battery
-    if (
-        "battery status" in cleaned
-        or cleaned == "battery"
-    ):
-        return "battery_status", None
+    battery_candidates = [cleaned]
+
+    if "," in cleaned:
+        battery_candidates.append(cleaned.rsplit(",", 1)[-1].strip())
+
+    for original_candidate in battery_candidates:
+        for prefix in command_prefixes:
+            candidate = original_candidate
+
+            if prefix and candidate.startswith(prefix):
+                candidate = candidate[len(prefix):]
+
+            if candidate in ("battery", "battery status"):
+                return "battery_status", None
 
     # Network
-    if (
-        "wifi status" in cleaned
-        or "wi-fi status" in cleaned
-    ):
-        return "wifi_status", None
+    wifi_candidates = [cleaned]
+
+    if "," in cleaned:
+        wifi_candidates.append(cleaned.rsplit(",", 1)[-1].strip())
+
+    for original_candidate in wifi_candidates:
+        for prefix in command_prefixes:
+            candidate = original_candidate
+
+            if prefix and candidate.startswith(prefix):
+                candidate = candidate[len(prefix):]
+
+            if candidate in ("wifi status", "wi-fi status"):
+                return "wifi_status", None
 
     # Search
     if cleaned.startswith("search youtube for "):
