@@ -372,3 +372,47 @@ def test_detect_intent_recognizes_today_date():
 
 def test_detect_intent_recognizes_what_is_the_date():
     assert detect_intent("what is the date") == ("date", None)
+
+
+def test_detect_intent_rejects_discussion_of_hello():
+    assert detect_intent("I said hello yesterday") == (
+        None,
+        "i said hello yesterday",
+    )
+
+
+def test_detect_intent_rejects_good_morning_routine():
+    assert detect_intent("good morning routine") == (
+        None,
+        "good morning routine",
+    )
+
+
+def test_detect_intent_rejects_good_afternoon_discussion():
+    assert detect_intent("I mentioned good afternoon") == (
+        None,
+        "i mentioned good afternoon",
+    )
+
+
+def test_detect_intent_rejects_good_evening_discussion():
+    assert detect_intent("good evening event") == (
+        None,
+        "good evening event",
+    )
+
+
+def test_detect_intent_recognizes_hi():
+    assert detect_intent("hi") == ("greeting", None)
+
+
+def test_detect_intent_recognizes_hey():
+    assert detect_intent("hey") == ("greeting", None)
+
+
+def test_detect_intent_recognizes_good_morning():
+    assert detect_intent("good morning") == ("greeting", None)
+
+
+def test_detect_intent_recognizes_good_evening():
+    assert detect_intent("good evening") == ("greeting", None)
