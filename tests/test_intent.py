@@ -325,3 +325,50 @@ def test_detect_intent_recognizes_wifi_status():
 
 def test_detect_intent_recognizes_hyphenated_wifi_status():
     assert detect_intent("wi-fi status") == ("wifi_status", None)
+
+
+def test_detect_intent_rejects_discussion_of_current_time():
+    assert detect_intent("I heard someone mention current time") == (
+        None,
+        "i heard someone mention current time",
+    )
+
+
+def test_detect_intent_rejects_time_management():
+    assert detect_intent("time management") == (
+        None,
+        "time management",
+    )
+
+
+def test_detect_intent_rejects_discussion_of_date():
+    assert detect_intent("I mentioned the date yesterday") == (
+        None,
+        "i mentioned the date yesterday",
+    )
+
+
+def test_detect_intent_rejects_date_format():
+    assert detect_intent("date format") == (
+        None,
+        "date format",
+    )
+
+
+def test_detect_intent_rejects_today_date_update():
+    assert detect_intent("today date update") == (
+        None,
+        "today date update",
+    )
+
+
+def test_detect_intent_recognizes_current_date():
+    assert detect_intent("current date") == ("date", None)
+
+
+def test_detect_intent_recognizes_today_date():
+    assert detect_intent("today date") == ("date", None)
+
+
+def test_detect_intent_recognizes_what_is_the_date():
+    assert detect_intent("what is the date") == ("date", None)
