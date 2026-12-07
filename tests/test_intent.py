@@ -1,4 +1,4 @@
-﻿from core.intent import detect_intent
+from core.intent import detect_intent
 
 
 def test_detect_intent_recognizes_greeting():
@@ -416,3 +416,49 @@ def test_detect_intent_recognizes_good_morning():
 
 def test_detect_intent_recognizes_good_evening():
     assert detect_intent("good evening") == ("greeting", None)
+
+def test_detect_intent_rejects_discussion_of_system_health():
+    assert detect_intent("I am concerned about system health") == (
+        None,
+        "i am concerned about system health",
+    )
+
+
+def test_detect_intent_rejects_system_health_update():
+    assert detect_intent("system health update") == (
+        None,
+        "system health update",
+    )
+
+
+def test_detect_intent_recognizes_system_health():
+    assert detect_intent("system health") == ("system_health", None)
+
+
+def test_detect_intent_recognizes_system_health_status():
+    assert detect_intent("system health status") == (
+        "system_health",
+        None,
+    )
+
+
+def test_detect_intent_recognizes_health_status():
+    assert detect_intent("health status") == ("system_health", None)
+
+
+def test_detect_intent_recognizes_system_info():
+    assert detect_intent("system info") == ("system_info", None)
+
+
+def test_detect_intent_recognizes_system_information():
+    assert detect_intent("system information") == (
+        "system_info",
+        None,
+    )
+
+
+def test_detect_intent_rejects_system_information_update():
+    assert detect_intent("system information update") == (
+        None,
+        "system information update",
+    )
