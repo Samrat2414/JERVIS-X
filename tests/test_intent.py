@@ -503,3 +503,16 @@ def test_detect_intent_recognizes_system_info_with_could_you():
         "system_info",
         None,
     )
+
+def test_detect_intent_allows_affirmative_app_action_after_but():
+    assert detect_intent("I don't want to open youtube, but open google") == (
+        "open_google",
+        None,
+    )
+
+
+def test_detect_intent_allows_affirmative_volume_action_after_but():
+    assert detect_intent("don't increase volume, but decrease volume") == (
+        "volume_down",
+        None,
+    )

@@ -84,6 +84,7 @@ def detect_intent(command):
         .replace(";", ",")
         .replace(":", ",")
     )
+    normalized = re.sub(r"\bbut\b", ",", normalized)
 
     action_phrases = [
         "open youtube",
@@ -96,7 +97,7 @@ def detect_intent(command):
         "volume down",
     ]
 
-    for clause in normalized.split(","):
+    for clause in normalized.split(",")[-1:]:
         clause_words = (
             clause
             .replace(".", " ")
@@ -180,6 +181,7 @@ def detect_intent(command):
     # Websites / applications
     command_prefixes = (
         "",
+        "but ",
         "i want you to ",
         "i want to ",
         "i need you to ",
