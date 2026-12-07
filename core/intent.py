@@ -214,17 +214,29 @@ def detect_intent(command):
                 return "open_notepad", None
 
     # Volume
-    if (
-        "increase volume" in cleaned
-        or "volume up" in cleaned
-    ):
-        return "volume_up", None
+    volume_candidates = [cleaned]
 
-    if (
-        "decrease volume" in cleaned
-        or "volume down" in cleaned
-    ):
-        return "volume_down", None
+    if "," in cleaned:
+        volume_candidates.append(cleaned.rsplit(",", 1)[-1].strip())
+
+    for original_candidate in volume_candidates:
+        for prefix in command_prefixes:
+            candidate = original_candidate
+
+            if prefix and candidate.startswith(prefix):
+                candidate = candidate[len(prefix):]
+
+            if (
+                re.match(r"^increase volume(?:\s|$)", candidate)
+                or re.match(r"^volume up(?:\s|$)", candidate)
+            ):
+                return "volume_up", None
+
+            if (
+                re.match(r"^decrease volume(?:\s|$)", candidate)
+                or re.match(r"^volume down(?:\s|$)", candidate)
+            ):
+                return "volume_down", None
 
     # Battery
     if (

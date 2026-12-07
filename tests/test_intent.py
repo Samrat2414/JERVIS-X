@@ -138,6 +138,48 @@ def test_detect_intent_still_recognizes_volume_up():
     )
 
 
+def test_detect_intent_rejects_discussion_of_increase_volume():
+    assert detect_intent("I heard someone say increase volume") == (
+        None,
+        "i heard someone say increase volume",
+    )
+
+
+def test_detect_intent_rejects_discussion_of_volume_up():
+    assert detect_intent("the phrase volume up appears in my notes") == (
+        None,
+        "the phrase volume up appears in my notes",
+    )
+
+
+def test_detect_intent_rejects_volume_up_word_prefix():
+    assert detect_intent("volume upstairs") == (
+        None,
+        "volume upstairs",
+    )
+
+
+def test_detect_intent_rejects_volume_update_word_prefix():
+    assert detect_intent("volume update") == (
+        None,
+        "volume update",
+    )
+
+
+def test_detect_intent_recognizes_polite_increase_volume_request():
+    assert detect_intent("please increase volume") == (
+        "volume_up",
+        None,
+    )
+
+
+def test_detect_intent_recognizes_polite_decrease_volume_request():
+    assert detect_intent("please decrease volume") == (
+        "volume_down",
+        None,
+    )
+
+
 def test_detect_intent_preserves_negation_inside_search_query():
     assert detect_intent("search Google for don't open youtube") == (
         "search_google",
