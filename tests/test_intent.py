@@ -462,3 +462,44 @@ def test_detect_intent_rejects_system_information_update():
         None,
         "system information update",
     )
+
+def test_detect_intent_recognizes_system_health_with_please():
+    assert detect_intent("please system health") == (
+        "system_health",
+        None,
+    )
+
+
+def test_detect_intent_recognizes_system_health_with_jervis():
+    assert detect_intent("jervis system health") == (
+        "system_health",
+        None,
+    )
+
+
+def test_detect_intent_recognizes_system_health_with_can_you():
+    assert detect_intent("can you system health") == (
+        "system_health",
+        None,
+    )
+
+
+def test_detect_intent_recognizes_system_info_with_tell_me():
+    assert detect_intent("tell me system info") == (
+        "system_info",
+        None,
+    )
+
+
+def test_detect_intent_recognizes_system_information_with_please():
+    assert detect_intent("system information please") == (
+        "system_info",
+        None,
+    )
+
+
+def test_detect_intent_recognizes_system_info_with_could_you():
+    assert detect_intent("could you system info") == (
+        "system_info",
+        None,
+    )
