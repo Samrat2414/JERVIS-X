@@ -595,3 +595,32 @@ def test_detect_intents_recognizes_followed_by_separator():
         ("open_youtube", None),
         ("open_calculator", None),
     ]
+
+
+def test_detect_intents_recognizes_first_and_next_separators():
+    assert detect_intents(
+        "first open youtube, next increase volume"
+    ) == [
+        ("open_youtube", None),
+        ("volume_up", None),
+    ]
+
+
+def test_detect_intents_recognizes_afterwards_separator():
+    assert detect_intents(
+        "open youtube, afterwards open calculator"
+    ) == [
+        ("open_youtube", None),
+        ("open_calculator", None),
+    ]
+
+
+def test_detect_intents_recognizes_combined_natural_separators():
+    assert detect_intents(
+        "first open youtube, next increase volume, "
+        "afterwards open calculator"
+    ) == [
+        ("open_youtube", None),
+        ("volume_up", None),
+        ("open_calculator", None),
+    ]

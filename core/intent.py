@@ -307,15 +307,22 @@ def detect_intents(command):
         return [(single_intent, single_value)]
 
     normalized = re.sub(
+        r"^\s*first\s+",
+        "",
+        command.strip(),
+        flags=re.IGNORECASE,
+    )
+
+    normalized = re.sub(
         r"(,\s*followed\s+by\s+)open\b",
         r" and open",
-        command.strip(),
+        normalized,
         flags=re.IGNORECASE,
     )
 
     separator = (
         r"\s+\band(?:\s+then|\s+after\s+that)?\b\s+"
-        r"|,\s*then\s+"
+        r"|,\s*(?:then|next|afterwards)\s+"
         r"|\s+\bfollowed\s+by\s+"
     )
 
