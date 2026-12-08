@@ -1,4 +1,4 @@
-from core.intent import detect_intent
+from core.intent import detect_intent, detect_intents
 
 
 def test_detect_intent_recognizes_greeting():
@@ -516,3 +516,44 @@ def test_detect_intent_allows_affirmative_volume_action_after_but():
         "volume_down",
         None,
     )
+
+def test_detect_intents_recognizes_app_and_volume_commands():
+    assert detect_intents("open youtube and increase volume") == [
+        ("open_youtube", None),
+        ("volume_up", None),
+    ]
+
+
+def test_detect_intents_recognizes_google_and_volume_commands():
+    assert detect_intents("open google and decrease volume") == [
+        ("open_google", None),
+        ("volume_down", None),
+    ]
+
+
+def test_detect_intents_recognizes_multiple_app_commands():
+    assert detect_intents("open calculator and open notepad") == [
+        ("open_calculator", None),
+        ("open_notepad", None),
+    ]
+
+
+def test_detect_intents_returns_single_command_as_list():
+    assert detect_intents("open youtube") == [
+        ("open_youtube", None),
+    ]
+
+
+def test_detect_intents_preserves_and_inside_search_query():
+    assert detect_intents("search youtube for cats and dogs") == [
+        ("search_youtube", "cats and dogs"),
+    ]
+
+
+def test_detect_intents_rejects_sequence_with_unknown_command():
+    assert detect_intents("open youtube and dance") == []
+
+
+def test_detect_intents_rejects_invalid_input():
+    assert detect_intents(None) == []
+    assert detect_intents("   ") == []

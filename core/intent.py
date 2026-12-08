@@ -293,3 +293,33 @@ def detect_intent(command):
 
     # Unknown command
     return None, cleaned
+
+
+def detect_intents(command):
+    """Detect multiple independent commands without changing detect_intent."""
+    if not isinstance(command, str) or not command.strip():
+        return []
+
+    single_intent, single_value = detect_intent(command)
+
+    # Keep search queries intact, including the word "and".
+    if single_intent in ("search_google", "search_youtube"):
+        return [(single_intent, single_value)]
+
+    parts = re.split(r"\s+\band\b\s+", command.strip(), flags=re.IGNORECASE)
+
+    if len(parts) == 1:
+        return [(single_intent, single_value)] if single_intent else []
+
+    detected = []
+
+    for part in parts:
+        intent, value = detect_intent(part)
+
+        # Reject the entire sequence if any part is not recognized.
+        if intent is None:
+            return []
+
+        detected.append((intent, value))
+
+    return detected
