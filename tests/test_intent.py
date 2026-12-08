@@ -574,3 +574,24 @@ def test_detect_intents_recognizes_three_independent_commands():
         ("volume_up", None),
         ("open_calculator", None),
     ]
+
+
+def test_detect_intents_recognizes_comma_then_separator():
+    assert detect_intents("open youtube, then increase volume") == [
+        ("open_youtube", None),
+        ("volume_up", None),
+    ]
+
+
+def test_detect_intents_recognizes_and_after_that_separator():
+    assert detect_intents("open youtube and after that open calculator") == [
+        ("open_youtube", None),
+        ("open_calculator", None),
+    ]
+
+
+def test_detect_intents_recognizes_followed_by_separator():
+    assert detect_intents("open youtube, followed by open calculator") == [
+        ("open_youtube", None),
+        ("open_calculator", None),
+    ]

@@ -306,7 +306,20 @@ def detect_intents(command):
     if single_intent in ("search_google", "search_youtube"):
         return [(single_intent, single_value)]
 
-    parts = re.split(r"\s+\band(?:\s+then)?\b\s+", command.strip(), flags=re.IGNORECASE)
+    normalized = re.sub(
+        r"(,\s*followed\s+by\s+)open\b",
+        r" and open",
+        command.strip(),
+        flags=re.IGNORECASE,
+    )
+
+    separator = (
+        r"\s+\band(?:\s+then|\s+after\s+that)?\b\s+"
+        r"|,\s*then\s+"
+        r"|\s+\bfollowed\s+by\s+"
+    )
+
+    parts = re.split(separator, normalized, flags=re.IGNORECASE)
 
     if len(parts) == 1:
         return [(single_intent, single_value)] if single_intent else []
