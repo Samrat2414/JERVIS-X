@@ -557,3 +557,20 @@ def test_detect_intents_rejects_sequence_with_unknown_command():
 def test_detect_intents_rejects_invalid_input():
     assert detect_intents(None) == []
     assert detect_intents("   ") == []
+
+
+def test_detect_intents_recognizes_and_then_separator():
+    assert detect_intents("open youtube and then increase volume") == [
+        ("open_youtube", None),
+        ("volume_up", None),
+    ]
+
+
+def test_detect_intents_recognizes_three_independent_commands():
+    assert detect_intents(
+        "open youtube and increase volume and open calculator"
+    ) == [
+        ("open_youtube", None),
+        ("volume_up", None),
+        ("open_calculator", None),
+    ]
