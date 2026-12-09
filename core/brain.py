@@ -501,6 +501,9 @@ def _execute_multi_intents(intents):
 
 
 def process_command(command):
+    if not isinstance(command, str) or not command.strip():
+        return "Invalid input. Please enter a non-empty text command."
+
     original_command = command.strip()
     command = original_command.lower()
 

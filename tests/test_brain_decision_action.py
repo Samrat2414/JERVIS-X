@@ -1449,3 +1449,23 @@ def test_normal_command_is_logged(monkeypatch):
 
     assert result == "Test response."
     assert logged_commands == ["Tell me something new"]
+
+def test_process_command_rejects_none_input():
+    result = brain.process_command(None)
+
+    assert isinstance(result, str)
+    assert result
+
+
+def test_process_command_rejects_integer_input():
+    result = brain.process_command(123)
+
+    assert isinstance(result, str)
+    assert result
+
+
+def test_process_command_rejects_empty_input():
+    result = brain.process_command("")
+
+    assert isinstance(result, str)
+    assert result
