@@ -624,3 +624,29 @@ def test_detect_intents_recognizes_combined_natural_separators():
         ("volume_up", None),
         ("open_calculator", None),
     ]
+
+
+def test_detect_intents_rejects_empty_first_command():
+    assert detect_intents("and open youtube") == []
+
+
+def test_detect_intents_rejects_empty_middle_command():
+    assert detect_intents(
+        "open youtube and and increase volume"
+    ) == []
+
+
+def test_detect_intents_rejects_empty_final_command():
+    assert detect_intents("open youtube, then") == []
+
+
+def test_detect_intents_rejects_negated_sequence():
+    assert detect_intents(
+        "don't open youtube and increase volume"
+    ) == []
+
+
+def test_detect_intents_rejects_repeated_separators():
+    assert detect_intents(
+        "open youtube, next, afterwards open calculator"
+    ) == []
