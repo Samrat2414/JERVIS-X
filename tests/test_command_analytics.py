@@ -257,3 +257,99 @@ def test_get_most_used_commands_accepts_positive_limit(monkeypatch):
     assert "open youtube" in result
     assert "2 times" in result
     assert "open calculator" not in result
+
+
+def test_get_hourly_usage_trends_groups_commands_by_hour(monkeypatch):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {
+                    "command": "open youtube",
+                    "timestamp": "2026-12-09T09:10:00",
+                },
+                {
+                    "command": "open calculator",
+                    "timestamp": "2026-12-09T09:45:00",
+                },
+                {
+                    "command": "open google",
+                    "timestamp": "2026-12-09T14:20:00",
+                },
+            ]
+        },
+    )
+
+    result = analytics.get_hourly_usage_trends()
+
+    assert "09:00 - 09:59: 2 commands" in result
+    assert "14:00 - 14:59: 1 command" in result
+
+
+def test_get_hourly_usage_trends_ignores_invalid_timestamps(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {
+                    "command": "open youtube",
+                    "timestamp": "invalid timestamp",
+                }
+            ]
+        },
+    )
+
+    result = analytics.get_hourly_usage_trends()
+
+    assert result == "No hourly usage data available."
+
+
+def test_get_hourly_usage_trends_handles_midnight_and_late_night(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {
+                    "command": "open youtube",
+                    "timestamp": "2026-12-09T00:15:00",
+                },
+                {
+                    "command": "open calculator",
+                    "timestamp": "2026-12-09T23:50:00",
+                },
+            ]
+        },
+    )
+
+    result = analytics.get_hourly_usage_trends()
+
+    assert "00:00 - 00:59: 1 command" in result
+    assert "23:00 - 23:59: 1 command" in result
+
+
+def test_get_hourly_usage_trends_handles_timezone_aware_timestamps(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {
+                    "command": "open youtube",
+                    "timestamp": "2026-12-09T09:10:00+05:30",
+                }
+            ]
+        },
+    )
+
+    result = analytics.get_hourly_usage_trends()
+
+    assert "09:00 - 09:59: 1 command" in result

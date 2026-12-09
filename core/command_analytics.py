@@ -233,6 +233,37 @@ def get_most_used_commands(limit=10):
     return "\n".join(lines)
 
 
+def get_hourly_usage_trends():
+    data = _load_data()
+    hourly_counts = Counter()
+
+    for item in data["commands"]:
+        try:
+            timestamp = datetime.fromisoformat(
+                item["timestamp"]
+            )
+        except (ValueError, TypeError, KeyError):
+            continue
+
+        hourly_counts[timestamp.hour] += 1
+
+    if not hourly_counts:
+        return "No hourly usage data available."
+
+    lines = []
+
+    for hour in sorted(hourly_counts):
+        count = hourly_counts[hour]
+        command_label = "command" if count == 1 else "commands"
+
+        lines.append(
+            f"{hour:02d}:00 - {hour:02d}:59: "
+            f"{count} {command_label}"
+        )
+
+    return "\n".join(lines)
+
+
 def get_session_statistics():
     data = _load_data()
 
@@ -276,6 +307,8 @@ def get_analytics_report():
         f"{get_most_used_commands(5)}\n\n"
         "Recent Commands:\n"
         f"{get_recent_commands(5)}\n\n"
+        "Hourly Usage Trends:\n"
+        f"{get_hourly_usage_trends()}\n\n"
         "Session Statistics:\n"
         f"{get_session_statistics()}"
     )
