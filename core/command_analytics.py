@@ -36,24 +36,61 @@ def _load_data():
         if not isinstance(data, dict):
             raise ValueError
 
-        data.setdefault(
-            "total_commands",
-            0,
-        )
-        data.setdefault(
-            "commands",
-            [],
-        )
-        data.setdefault(
-            "session_commands",
-            0,
-        )
-        data.setdefault(
-            "session_started",
-            datetime.now().isoformat(
+        total_commands = data.get("total_commands")
+        if (
+            not isinstance(total_commands, int)
+            or isinstance(total_commands, bool)
+            or total_commands < 0
+        ):
+            total_commands = 0
+
+        session_commands = data.get("session_commands")
+        if (
+            not isinstance(session_commands, int)
+            or isinstance(session_commands, bool)
+            or session_commands < 0
+        ):
+            session_commands = 0
+
+        raw_commands = data.get("commands")
+        if not isinstance(raw_commands, list):
+            raw_commands = []
+
+        valid_commands = []
+
+        for item in raw_commands:
+            if not isinstance(item, dict):
+                continue
+
+            command = item.get("command")
+            timestamp = item.get("timestamp")
+
+            if (
+                isinstance(command, str)
+                and command.strip()
+                and isinstance(timestamp, str)
+                and timestamp.strip()
+            ):
+                valid_commands.append(
+                    {
+                        "command": command,
+                        "timestamp": timestamp,
+                    }
+                )
+
+        session_started = data.get("session_started")
+        if (
+            not isinstance(session_started, str)
+            or not session_started.strip()
+        ):
+            session_started = datetime.now().isoformat(
                 timespec="seconds"
-            ),
-        )
+            )
+
+        data["total_commands"] = total_commands
+        data["session_commands"] = session_commands
+        data["commands"] = valid_commands
+        data["session_started"] = session_started
 
         return data
 
@@ -127,6 +164,13 @@ def get_total_commands():
 
 
 def get_recent_commands(limit=10):
+    if (
+        not isinstance(limit, int)
+        or isinstance(limit, bool)
+        or limit <= 0
+    ):
+        return "Invalid limit. Please use a positive integer."
+
     data = _load_data()
 
     commands = data["commands"]
@@ -152,6 +196,13 @@ def get_recent_commands(limit=10):
 
 
 def get_most_used_commands(limit=10):
+    if (
+        not isinstance(limit, int)
+        or isinstance(limit, bool)
+        or limit <= 0
+    ):
+        return "Invalid limit. Please use a positive integer."
+
     data = _load_data()
 
     commands = [
