@@ -3,6 +3,8 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
+from core.logger import redact_sensitive_text
+
 
 DATA_DIR = Path("data")
 ANALYTICS_FILE = DATA_DIR / "command_analytics.json"
@@ -89,7 +91,7 @@ def _save_data(data):
 
 
 def record_command(command):
-    command = str(command).strip()
+    command = redact_sensitive_text(command).strip()
 
     if not command:
         return False
