@@ -650,3 +650,23 @@ def test_detect_intents_rejects_repeated_separators():
     assert detect_intents(
         "open youtube, next, afterwards open calculator"
     ) == []
+
+
+def test_detect_intents_preserves_and_then_inside_search_query():
+    assert detect_intents(
+        "search youtube for cats and then dogs"
+    ) == [("search_youtube", "cats and then dogs")]
+
+
+def test_detect_intents_preserves_separator_words_inside_search_query():
+    assert detect_intents(
+        "search google for next afterwards followed by results"
+    ) == [
+        ("search_google", "next afterwards followed by results")
+    ]
+
+
+def test_detect_intents_preserves_comma_then_inside_search_query():
+    assert detect_intents(
+        "search youtube for cats, then dogs"
+    ) == [("search_youtube", "cats, then dogs")]
