@@ -1,4 +1,5 @@
 from datetime import datetime
+import re
 from core.version import VERSION_TEXT
 from core.settings import export_settings, import_settings
 
@@ -350,7 +351,7 @@ from core.tts_studio import (
     save_speech_to_file,
 )
 from core.ai_brain import ask_ai, clear_conversation
-from core.intent import detect_intent
+from core.intent import detect_intent, detect_intents
 from core.memory import remember, recall, remember_fact, recall_fact
 from core.file_manager import (
     list_files,
@@ -434,6 +435,71 @@ def _log_and_return(action, response):
     return response
 
 
+
+
+def _is_multi_command_candidate(command):
+    if detect_intent(command)[0] in ("search_google", "search_youtube"):
+        return False
+
+    normalized = re.sub(
+        r"^\s*first\s+",
+        "",
+        command.strip(),
+        flags=re.IGNORECASE,
+    )
+
+    normalized = re.sub(
+        r"(,\s*followed\s+by\s+)open\b",
+        r" and open",
+        normalized,
+        flags=re.IGNORECASE,
+    )
+
+    separator = (
+        r"\s+\band(?:\s+then|\s+after\s+that)?\b\s+"
+        r"|,\s*(?:then|next|afterwards)\s+"
+        r"|\s+\bfollowed\s+by\s+"
+    )
+
+    parts = re.split(separator, normalized, flags=re.IGNORECASE)
+
+    return len(parts) > 1 and any(
+        detect_intent(part)[0] is not None for part in parts
+    )
+
+
+def _execute_multi_intents(intents):
+    handlers = {
+        "open_youtube": lambda value: open_website("youtube"),
+        "open_google": lambda value: open_website("google"),
+        "open_calculator": lambda value: open_application("calculator"),
+        "open_notepad": lambda value: open_application("notepad"),
+        "volume_up": lambda value: volume_up(),
+        "volume_down": lambda value: volume_down(),
+        "battery_status": lambda value: battery_status(),
+        "wifi_status": lambda value: wifi_status(),
+        "search_youtube": lambda value: search_youtube(value),
+        "search_google": lambda value: search_google(value),
+    }
+
+    validated_actions = []
+
+    for intent, value in intents:
+        handler = handlers.get(intent)
+
+        if handler is None:
+            return "Invalid command sequence. No commands were executed."
+
+        validated_actions.append((handler, value))
+
+    results = []
+
+    for handler, value in validated_actions:
+        results.append(str(handler(value)))
+
+    return "\n".join(results)
+
+
 def process_command(command):
     original_command = command.strip()
     command = original_command.lower()
@@ -447,6 +513,14 @@ def process_command(command):
             "stored, processed, or sent to AI. Never enter real "
             "passwords, API keys, secrets, or tokens."
         )
+
+    detected_intents = detect_intents(original_command)
+
+    if len(detected_intents) > 1:
+        return _execute_multi_intents(detected_intents)
+
+    if not detected_intents and _is_multi_command_candidate(original_command):
+        return "Invalid command sequence. No commands were executed."
 
     record_command(original_command)
 
