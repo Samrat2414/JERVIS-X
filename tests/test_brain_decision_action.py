@@ -1413,3 +1413,39 @@ def test_unknown_command_routes_to_ai_fallback(monkeypatch):
 
     assert result == "AI fallback response."
     assert captured["message"] == "Tell Me Something New"
+
+
+def test_sensitive_command_is_rejected_before_logging(monkeypatch):
+    logged_commands = []
+
+    monkeypatch.setattr(
+        brain,
+        "log_command",
+        lambda command: logged_commands.append(command),
+    )
+
+    result = brain.process_command("login password=secret123")
+
+    assert "Sensitive information detected" in result
+    assert logged_commands == []
+
+
+def test_normal_command_is_logged(monkeypatch):
+    logged_commands = []
+
+    monkeypatch.setattr(
+        brain,
+        "log_command",
+        lambda command: logged_commands.append(command),
+    )
+
+    monkeypatch.setattr(
+        brain,
+        "ask_ai",
+        lambda message: "Test response.",
+    )
+
+    result = brain.process_command("Tell me something new")
+
+    assert result == "Test response."
+    assert logged_commands == ["Tell me something new"]

@@ -504,8 +504,6 @@ def process_command(command):
     original_command = command.strip()
     command = original_command.lower()
 
-    log_command(original_command)
-
     if contains_sensitive_data(original_command):
         return (
             "JERVIS SECURITY\n\n"
@@ -513,6 +511,8 @@ def process_command(command):
             "stored, processed, or sent to AI. Never enter real "
             "passwords, API keys, secrets, or tokens."
         )
+
+    log_command(original_command)
 
     detected_intents = detect_intents(original_command)
 
