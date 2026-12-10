@@ -318,6 +318,53 @@ def get_hourly_usage_insights():
     )
 
 
+def get_command_usage_consistency():
+    data = _load_data()
+    daily_counts = Counter()
+
+    for item in data["commands"]:
+        if not isinstance(item, dict):
+            continue
+
+        try:
+            timestamp = datetime.fromisoformat(
+                item["timestamp"]
+            )
+        except (ValueError, TypeError, KeyError):
+            continue
+
+        daily_counts[timestamp.date()] += 1
+
+    if not daily_counts:
+        return "No command usage consistency data available."
+
+    total_commands = sum(daily_counts.values())
+    active_days = len(daily_counts)
+
+    average_daily_commands = (
+        total_commands / active_days
+    )
+
+    highest_count = max(daily_counts.values())
+
+    most_active_days = sorted(
+        day.isoformat()
+        for day, count in daily_counts.items()
+        if count == highest_count
+    )
+
+    most_active_text = ", ".join(most_active_days)
+
+    return (
+        f"Total Recorded Commands: {total_commands}\n"
+        f"Active Days: {active_days}\n"
+        f"Average Commands per Active Day: "
+        f"{average_daily_commands:.1f}\n"
+        f"Most Active Day(s): {most_active_text}\n"
+        f"Most Active Day Usage: {highest_count} commands"
+    )
+
+
 def get_command_usage_insights():
     data = _load_data()
 
@@ -508,6 +555,8 @@ def get_analytics_report():
         f"{get_command_usage_diversity()}\n\n"
         "Hourly Usage Insights:\n"
         f"{get_hourly_usage_insights()}\n\n"
+        "Command Usage Consistency:\n"
+        f"{get_command_usage_consistency()}\n\n"
         "Session Statistics:\n"
         f"{get_session_statistics()}"
     )

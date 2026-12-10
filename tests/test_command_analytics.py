@@ -752,3 +752,133 @@ def test_get_analytics_report_includes_command_usage_diversity(
 
     assert "Command Usage Diversity:" in result
     assert "Command usage diversity test result" in result
+
+
+def test_get_command_usage_consistency_calculates_daily_activity(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"timestamp": "2026-12-08T09:00:00"},
+                {"timestamp": "2026-12-08T10:00:00"},
+                {"timestamp": "2026-12-08T11:00:00"},
+                {"timestamp": "2026-12-09T09:00:00"},
+                {"timestamp": "2026-12-09T10:00:00"},
+                {"timestamp": "2026-12-10T09:00:00"},
+            ]
+        },
+    )
+
+    result = analytics.get_command_usage_consistency()
+
+    assert "Total Recorded Commands: 6" in result
+    assert "Active Days: 3" in result
+    assert "Average Commands per Active Day: 2.0" in result
+    assert "Most Active Day(s): 2026-12-08" in result
+    assert "Most Active Day Usage: 3 commands" in result
+
+
+def test_get_command_usage_consistency_handles_tied_active_days(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"timestamp": "2026-12-09T09:00:00"},
+                {"timestamp": "2026-12-08T09:00:00"},
+                {"timestamp": "2026-12-09T10:00:00"},
+                {"timestamp": "2026-12-08T10:00:00"},
+            ]
+        },
+    )
+
+    result = analytics.get_command_usage_consistency()
+
+    assert (
+        "Most Active Day(s): 2026-12-08, 2026-12-09"
+    ) in result
+    assert "Most Active Day Usage: 2 commands" in result
+
+
+def test_get_command_usage_consistency_ignores_invalid_timestamps(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"timestamp": "2026-12-08T09:00:00"},
+                {"timestamp": "invalid timestamp"},
+                {"timestamp": None},
+                {},
+                None,
+                "invalid entry",
+            ]
+        },
+    )
+
+    result = analytics.get_command_usage_consistency()
+
+    assert "Total Recorded Commands: 1" in result
+    assert "Active Days: 1" in result
+    assert "Most Active Day(s): 2026-12-08" in result
+
+
+def test_get_command_usage_consistency_handles_empty_history(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": []},
+    )
+
+    result = analytics.get_command_usage_consistency()
+
+    assert result == "No command usage consistency data available."
+
+
+def test_get_command_usage_consistency_handles_timezone_aware_timestamps(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"timestamp": "2026-12-08T23:30:00+05:30"},
+                {"timestamp": "2026-12-08T23:45:00+05:30"},
+                {"timestamp": "2026-12-09T00:15:00+05:30"},
+            ]
+        },
+    )
+
+    result = analytics.get_command_usage_consistency()
+
+    assert "Total Recorded Commands: 3" in result
+    assert "Active Days: 2" in result
+    assert "Average Commands per Active Day: 1.5" in result
+    assert (
+        "Most Active Day(s): 2026-12-08"
+    ) in result
+
+
+def test_get_analytics_report_includes_command_usage_consistency(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "get_command_usage_consistency",
+        lambda: "Command usage consistency test result",
+    )
+
+    result = analytics.get_analytics_report()
+
+    assert "Command Usage Consistency:" in result
+    assert "Command usage consistency test result" in result
