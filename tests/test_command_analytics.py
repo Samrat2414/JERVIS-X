@@ -1587,3 +1587,111 @@ def test_get_analytics_report_includes_command_usage_trend(
 
     assert "Command Usage Trend:" in result
     assert "Command usage trend test result" in result
+
+
+def test_prediction_trend_reports_increasing_usage(monkeypatch):
+    start = date(2026, 11, 1)
+    commands = []
+
+    for offset in range(14):
+        count = 1 if offset < 7 else 2
+        commands.extend(
+            [
+                {
+                    "timestamp": (
+                        start + timedelta(days=offset)
+                    ).isoformat() + "T09:00:00"
+                }
+            ] * count
+        )
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_usage_prediction()
+
+    assert "Usage Trend: Increasing" in result
+    assert "Usage Trend Change: +100.00%" in result
+
+
+def test_prediction_trend_reports_decreasing_usage(monkeypatch):
+    start = date(2026, 11, 1)
+    commands = []
+
+    for offset in range(14):
+        count = 2 if offset < 7 else 1
+        commands.extend(
+            [
+                {
+                    "timestamp": (
+                        start + timedelta(days=offset)
+                    ).isoformat() + "T09:00:00"
+                }
+            ] * count
+        )
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_usage_prediction()
+
+    assert "Usage Trend: Decreasing" in result
+    assert "Usage Trend Change: -50.00%" in result
+
+
+def test_prediction_trend_reports_stable_usage(monkeypatch):
+    start = date(2026, 11, 1)
+    commands = []
+
+    for offset in range(14):
+        commands.extend(
+            [
+                {
+                    "timestamp": (
+                        start + timedelta(days=offset)
+                    ).isoformat() + "T09:00:00"
+                }
+            ] * 2
+        )
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_usage_prediction()
+
+    assert "Usage Trend: Stable" in result
+    assert "Usage Trend Change: +0.00%" in result
+
+
+def test_prediction_trend_reports_insufficient_history(monkeypatch):
+    start = date(2026, 11, 1)
+    commands = []
+
+    for offset in range(7):
+        commands.append(
+            {
+                "timestamp": (
+                    start + timedelta(days=offset)
+                ).isoformat() + "T09:00:00"
+            }
+        )
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_usage_prediction()
+
+    assert "Usage Trend: Insufficient history" in result
+    assert "14 calendar days required" in result

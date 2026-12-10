@@ -504,7 +504,58 @@ def get_command_usage_prediction():
         )
         current_day += timedelta(days=1)
 
+    trend_report = (
+        "Usage Trend: Insufficient history "
+        "(14 calendar days required)"
+    )
+
     if total_calendar_days >= 14:
+        first_period_values = [
+            count for _, count in daily_values[:7]
+        ]
+        recent_period_values = [
+            count for _, count in daily_values[-7:]
+        ]
+
+        first_period_average = (
+            sum(first_period_values)
+            / len(first_period_values)
+        )
+        recent_period_average = (
+            sum(recent_period_values)
+            / len(recent_period_values)
+        )
+
+        if first_period_average == 0:
+            if recent_period_average > 0:
+                usage_trend = "Increasing"
+                trend_change = "N/A (zero baseline)"
+            else:
+                usage_trend = "Stable"
+                trend_change = "0.00%"
+        else:
+            percentage_change = (
+                (
+                    recent_period_average
+                    - first_period_average
+                )
+                / first_period_average
+            ) * 100
+
+            if percentage_change > 10:
+                usage_trend = "Increasing"
+            elif percentage_change < -10:
+                usage_trend = "Decreasing"
+            else:
+                usage_trend = "Stable"
+
+            trend_change = f"{percentage_change:+.2f}%"
+
+        trend_report = (
+            f"Usage Trend: {usage_trend}\n"
+            f"Usage Trend Change: {trend_change}"
+        )
+
         weekday_values = {
             weekday: []
             for weekday in range(7)
@@ -579,6 +630,7 @@ def get_command_usage_prediction():
     return (
         f"Prediction Method: {prediction_method}\n"
         f"Historical Calendar Days: {total_calendar_days}\n"
+        f"{trend_report}\n"
         "Next 7 Days Forecast:\n"
         + "\n".join(forecast_lines)
         + f"\nTotal Predicted Commands: "
