@@ -436,3 +436,107 @@ def test_get_analytics_report_includes_hourly_usage_insights(
 
     assert "Hourly Usage Insights:" in result
     assert "Hourly insights test result" in result
+
+
+def test_get_command_usage_insights_reports_counts_and_percentages(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"command": "open youtube"},
+                {"command": "open youtube"},
+                {"command": "open youtube"},
+                {"command": "open calculator"},
+            ]
+        },
+    )
+
+    result = analytics.get_command_usage_insights()
+
+    assert "Total Recorded Commands: 4" in result
+    assert "Unique Commands: 2" in result
+    assert "open youtube" in result
+    assert "75.0%" in result
+    assert "open calculator" in result
+    assert "25.0%" in result
+
+
+def test_get_command_usage_insights_counts_commands_case_insensitively(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"command": "Open YouTube"},
+                {"command": "open youtube"},
+                {"command": "OPEN YOUTUBE"},
+            ]
+        },
+    )
+
+    result = analytics.get_command_usage_insights()
+
+    assert "Total Recorded Commands: 3" in result
+    assert "Unique Commands: 1" in result
+    assert "open youtube" in result
+    assert "100.0%" in result
+
+
+def test_get_command_usage_insights_handles_tied_rankings(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"command": "open youtube"},
+                {"command": "open youtube"},
+                {"command": "open calculator"},
+                {"command": "open calculator"},
+                {"command": "check battery"},
+            ]
+        },
+    )
+
+    result = analytics.get_command_usage_insights()
+
+    assert "open youtube" in result
+    assert "open calculator" in result
+    assert "check battery" in result
+    assert "40.0%" in result
+    assert "20.0%" in result
+
+
+def test_get_command_usage_insights_handles_empty_history(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": []},
+    )
+
+    result = analytics.get_command_usage_insights()
+
+    assert result == "No command usage insights available."
+
+
+def test_get_analytics_report_includes_command_usage_insights(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "get_command_usage_insights",
+        lambda: "Command usage insights test result",
+    )
+
+    result = analytics.get_analytics_report()
+
+    assert "Command Usage Insights:" in result
+    assert "Command usage insights test result" in result

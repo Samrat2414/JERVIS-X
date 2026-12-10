@@ -318,6 +318,58 @@ def get_hourly_usage_insights():
     )
 
 
+def get_command_usage_insights():
+    data = _load_data()
+
+    commands = [
+        item["command"].strip().lower()
+        for item in data["commands"]
+        if isinstance(item.get("command"), str)
+        and item["command"].strip()
+    ]
+
+    if not commands:
+        return "No command usage insights available."
+
+    counter = Counter(commands)
+    total = len(commands)
+    unique = len(counter)
+
+    highest_count = max(counter.values())
+    lowest_count = min(counter.values())
+
+    most_used = sorted(
+        command
+        for command, count in counter.items()
+        if count == highest_count
+    )
+
+    least_used = sorted(
+        command
+        for command, count in counter.items()
+        if count == lowest_count
+    )
+
+    most_used_text = ", ".join(
+        f"{command} ({count} uses, {count / total * 100:.1f}%)"
+        for command in most_used
+        for count in [counter[command]]
+    )
+
+    least_used_text = ", ".join(
+        f"{command} ({count} uses, {count / total * 100:.1f}%)"
+        for command in least_used
+        for count in [counter[command]]
+    )
+
+    return (
+        f"Total Recorded Commands: {total}\n"
+        f"Unique Commands: {unique}\n"
+        f"Most Used Command(s): {most_used_text}\n"
+        f"Least Used Command(s): {least_used_text}"
+    )
+
+
 def get_session_statistics():
     data = _load_data()
 
@@ -363,6 +415,8 @@ def get_analytics_report():
         f"{get_recent_commands(5)}\n\n"
         "Hourly Usage Trends:\n"
         f"{get_hourly_usage_trends()}\n\n"
+        "Command Usage Insights:\n"
+        f"{get_command_usage_insights()}\n\n"
         "Hourly Usage Insights:\n"
         f"{get_hourly_usage_insights()}\n\n"
         "Session Statistics:\n"
