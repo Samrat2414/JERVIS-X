@@ -838,6 +838,89 @@ def get_command_usage_anomalies():
         f"Anomaly Details:\n{anomaly_details}"
     )
 
+
+def get_command_usage_trend():
+    data = _load_data()
+    daily_counts = Counter()
+
+    for item in data["commands"]:
+        if not isinstance(item, dict):
+            continue
+
+        try:
+            timestamp = datetime.fromisoformat(
+                item["timestamp"]
+            )
+        except (ValueError, TypeError, KeyError):
+            continue
+
+        daily_counts[timestamp.date()] += 1
+
+    if not daily_counts:
+        return "No command usage trend data available."
+
+    first_day = min(daily_counts)
+    last_day = max(daily_counts)
+
+    daily_values = []
+    current_day = first_day
+
+    while current_day <= last_day:
+        daily_values.append(daily_counts.get(current_day, 0))
+        current_day += timedelta(days=1)
+
+    total_days = len(daily_values)
+
+    if total_days < 14:
+        return (
+            "Insufficient history for trend analysis.\n"
+            f"Available Calendar Days: {total_days}\n"
+            "Required Calendar Days: 14"
+        )
+
+    split_index = total_days // 2
+    first_period = daily_values[:split_index]
+    second_period = daily_values[split_index:]
+
+    first_average = sum(first_period) / len(first_period)
+    second_average = sum(second_period) / len(second_period)
+
+    if first_average == 0:
+        if second_average > 0:
+            percentage_change = None
+            classification = "Increasing"
+        else:
+            percentage_change = 0.0
+            classification = "Stable"
+    else:
+        percentage_change = (
+            (second_average - first_average) / first_average
+        ) * 100
+
+        if percentage_change > 10:
+            classification = "Increasing"
+        elif percentage_change < -10:
+            classification = "Decreasing"
+        else:
+            classification = "Stable"
+
+    percentage_text = (
+        "N/A (zero baseline)"
+        if percentage_change is None
+        else f"{percentage_change:.2f}%"
+    )
+
+    return (
+        f"Historical Calendar Days: {total_days}\n"
+        f"First Period Days: {len(first_period)}\n"
+        f"Second Period Days: {len(second_period)}\n"
+        f"First Period Average: {first_average:.2f} commands\n"
+        f"Second Period Average: {second_average:.2f} commands\n"
+        f"Usage Percentage Change: {percentage_text}\n"
+        f"Usage Trend: {classification}"
+    )
+
+
 def get_session_statistics():
     data = _load_data()
 
@@ -899,6 +982,8 @@ def get_analytics_report():
         f"{get_command_usage_prediction()}\n\n"
         "Command Usage Anomalies:\n"
         f"{get_command_usage_anomalies()}\n\n"
+        "Command Usage Trend:\n"
+        f"{get_command_usage_trend()}\n\n"
         "Session Statistics:\n"
         f"{get_session_statistics()}"
     )

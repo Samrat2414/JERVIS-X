@@ -1404,3 +1404,186 @@ def test_get_analytics_report_includes_command_usage_anomalies(
 
     assert "Command Usage Anomalies:" in result
     assert "Command usage anomalies test result" in result
+
+
+def test_get_command_usage_trend_handles_empty_history(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": []},
+    )
+
+    result = analytics.get_command_usage_trend()
+
+    assert "No command usage trend data available." in result
+
+
+def test_get_command_usage_trend_requires_fourteen_days(
+    monkeypatch,
+):
+    start = date(2026, 12, 1)
+
+    commands = [
+        {
+            "timestamp": (
+                start + timedelta(days=offset)
+            ).isoformat() + "T09:00:00"
+        }
+        for offset in range(13)
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_usage_trend()
+
+    assert "Insufficient history" in result
+    assert "Available Calendar Days: 13" in result
+    assert "Required Calendar Days: 14" in result
+
+
+def test_get_command_usage_trend_increases(
+    monkeypatch,
+):
+    start = date(2026, 12, 1)
+    commands = []
+
+    for offset in range(14):
+        daily_count = 1 if offset < 7 else 2
+
+        for _ in range(daily_count):
+            commands.append(
+                {
+                    "timestamp": (
+                        start + timedelta(days=offset)
+                    ).isoformat() + "T09:00:00"
+                }
+            )
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_usage_trend()
+
+    assert "Historical Calendar Days: 14" in result
+    assert "First Period Days: 7" in result
+    assert "Second Period Days: 7" in result
+    assert "First Period Average: 1.00 commands" in result
+    assert "Second Period Average: 2.00 commands" in result
+    assert "Usage Percentage Change: 100.00%" in result
+    assert "Usage Trend: Increasing" in result
+
+
+def test_get_command_usage_trend_decreases(
+    monkeypatch,
+):
+    start = date(2026, 12, 1)
+    commands = []
+
+    for offset in range(14):
+        daily_count = 2 if offset < 7 else 1
+
+        for _ in range(daily_count):
+            commands.append(
+                {
+                    "timestamp": (
+                        start + timedelta(days=offset)
+                    ).isoformat() + "T09:00:00"
+                }
+            )
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_usage_trend()
+
+    assert "Usage Percentage Change: -50.00%" in result
+    assert "Usage Trend: Decreasing" in result
+
+
+def test_get_command_usage_trend_is_stable(
+    monkeypatch,
+):
+    start = date(2026, 12, 1)
+
+    commands = [
+        {
+            "timestamp": (
+                start + timedelta(days=offset)
+            ).isoformat() + "T09:00:00"
+        }
+        for offset in range(14)
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_usage_trend()
+
+    assert "Usage Percentage Change: 0.00%" in result
+    assert "Usage Trend: Stable" in result
+
+
+def test_get_command_usage_trend_ignores_invalid_timestamps(
+    monkeypatch,
+):
+    start = date(2026, 12, 1)
+
+    commands = [
+        {
+            "timestamp": (
+                start + timedelta(days=offset)
+            ).isoformat() + "T09:00:00"
+        }
+        for offset in range(14)
+    ]
+
+    commands.extend(
+        [
+            {"timestamp": "invalid timestamp"},
+            {"timestamp": None},
+            {},
+            None,
+            "invalid entry",
+        ]
+    )
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_usage_trend()
+
+    assert "Historical Calendar Days: 14" in result
+    assert "Usage Trend: Stable" in result
+
+
+def test_get_analytics_report_includes_command_usage_trend(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "get_command_usage_trend",
+        lambda: "Command usage trend test result",
+    )
+
+    result = analytics.get_analytics_report()
+
+    assert "Command Usage Trend:" in result
+    assert "Command usage trend test result" in result
