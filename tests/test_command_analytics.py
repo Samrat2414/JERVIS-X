@@ -620,3 +620,135 @@ def test_get_analytics_report_includes_command_usage_distribution(
 
     assert "Command Usage Distribution:" in result
     assert "Command usage distribution test result" in result
+
+
+def test_get_command_usage_diversity_reports_diversity_and_usage_share(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"command": "open youtube"},
+                {"command": "open youtube"},
+                {"command": "open youtube"},
+                {"command": "open calculator"},
+                {"command": "open calculator"},
+                {"command": "check battery"},
+                {"command": "check wifi"},
+                {"command": "increase volume"},
+            ]
+        },
+    )
+
+    result = analytics.get_command_usage_diversity()
+
+    assert "Total Recorded Commands: 8" in result
+    assert "Unique Commands: 5" in result
+    assert "Command Diversity: 62.5%" in result
+    assert "Most Used Command(s): open youtube" in result
+    assert "Most Used Command Share: 37.5%" in result
+    assert "Usage Pattern: Diverse" in result
+
+
+def test_get_command_usage_diversity_marks_fifty_percent_as_concentrated(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"command": "open youtube"},
+                {"command": "open youtube"},
+                {"command": "open calculator"},
+                {"command": "open calculator"},
+            ]
+        },
+    )
+
+    result = analytics.get_command_usage_diversity()
+
+    assert "Command Diversity: 50.0%" in result
+    assert "Most Used Command Share: 50.0%" in result
+    assert "Usage Pattern: Concentrated" in result
+
+
+def test_get_command_usage_diversity_groups_case_insensitively(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"command": "Open YouTube"},
+                {"command": "open youtube"},
+                {"command": "OPEN YOUTUBE"},
+                {"command": "Open Calculator"},
+            ]
+        },
+    )
+
+    result = analytics.get_command_usage_diversity()
+
+    assert "Unique Commands: 2" in result
+    assert "Command Diversity: 50.0%" in result
+    assert "Most Used Command(s): open youtube" in result
+    assert "Most Used Command Share: 75.0%" in result
+    assert "Usage Pattern: Concentrated" in result
+
+
+def test_get_command_usage_diversity_handles_tied_most_used_commands(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"command": "open youtube"},
+                {"command": "open calculator"},
+                {"command": "check battery"},
+            ]
+        },
+    )
+
+    result = analytics.get_command_usage_diversity()
+
+    assert (
+        "Most Used Command(s): "
+        "check battery, open calculator, open youtube"
+    ) in result
+    assert "Most Used Command Share: 33.3%" in result
+    assert "Usage Pattern: Diverse" in result
+
+
+def test_get_command_usage_diversity_handles_empty_history(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": []},
+    )
+
+    result = analytics.get_command_usage_diversity()
+
+    assert result == "No command usage diversity available."
+
+
+def test_get_analytics_report_includes_command_usage_diversity(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "get_command_usage_diversity",
+        lambda: "Command usage diversity test result",
+    )
+
+    result = analytics.get_analytics_report()
+
+    assert "Command Usage Diversity:" in result
+    assert "Command usage diversity test result" in result

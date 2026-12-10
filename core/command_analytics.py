@@ -404,6 +404,57 @@ def get_command_usage_distribution():
     )
 
 
+def get_command_usage_diversity():
+    data = _load_data()
+
+    commands = [
+        item["command"].strip().lower()
+        for item in data["commands"]
+        if isinstance(item, dict)
+        and isinstance(item.get("command"), str)
+        and item["command"].strip()
+    ]
+
+    if not commands:
+        return "No command usage diversity available."
+
+    usage_counts = Counter(commands)
+    total_commands = len(commands)
+    unique_commands = len(usage_counts)
+
+    diversity_percentage = (
+        unique_commands / total_commands * 100
+    )
+
+    highest_count = max(usage_counts.values())
+    most_used_commands = sorted(
+        command
+        for command, count in usage_counts.items()
+        if count == highest_count
+    )
+
+    most_used_share = (
+        highest_count / total_commands * 100
+    )
+
+    most_used_text = ", ".join(most_used_commands)
+
+    usage_pattern = (
+        "Concentrated"
+        if most_used_share >= 50
+        else "Diverse"
+    )
+
+    return (
+        f"Total Recorded Commands: {total_commands}\n"
+        f"Unique Commands: {unique_commands}\n"
+        f"Command Diversity: {diversity_percentage:.1f}%\n"
+        f"Most Used Command(s): {most_used_text}\n"
+        f"Most Used Command Share: {most_used_share:.1f}%\n"
+        f"Usage Pattern: {usage_pattern}"
+    )
+
+
 def get_session_statistics():
     data = _load_data()
 
@@ -453,6 +504,8 @@ def get_analytics_report():
         f"{get_command_usage_insights()}\n\n"
         "Command Usage Distribution:\n"
         f"{get_command_usage_distribution()}\n\n"
+        "Command Usage Diversity:\n"
+        f"{get_command_usage_diversity()}\n\n"
         "Hourly Usage Insights:\n"
         f"{get_hourly_usage_insights()}\n\n"
         "Session Statistics:\n"
