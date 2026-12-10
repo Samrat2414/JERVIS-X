@@ -1,7 +1,8 @@
 import json
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
+from statistics import pstdev
 
 from core.logger import redact_sensitive_text
 
@@ -365,6 +366,94 @@ def get_command_usage_consistency():
     )
 
 
+def get_command_usage_stability():
+    data = _load_data()
+    daily_counts = Counter()
+
+    for item in data["commands"]:
+        if not isinstance(item, dict):
+            continue
+
+        try:
+            timestamp = datetime.fromisoformat(
+                item["timestamp"]
+            )
+        except (ValueError, TypeError, KeyError):
+            continue
+
+        daily_counts[timestamp.date()] += 1
+
+    if not daily_counts:
+        return "No command usage stability data available."
+
+    first_day = min(daily_counts)
+    last_day = max(daily_counts)
+
+    daily_values = []
+    current_day = first_day
+
+    while current_day <= last_day:
+        daily_values.append(
+            daily_counts.get(current_day, 0)
+        )
+        current_day += timedelta(days=1)
+
+    average_daily_commands = (
+        sum(daily_values) / len(daily_values)
+    )
+
+    standard_deviation = pstdev(daily_values)
+
+    variation_percentage = (
+        standard_deviation / average_daily_commands
+    ) * 100
+
+    stability_score = max(
+        0,
+        100 - variation_percentage,
+    )
+
+    if variation_percentage <= 25:
+        classification = "Stable"
+    elif variation_percentage <= 50:
+        classification = "Moderate"
+    else:
+        classification = "Unstable"
+
+    highest_count = max(daily_values)
+    lowest_count = min(daily_values)
+
+    highest_days = []
+    lowest_days = []
+    current_day = first_day
+
+    for count in daily_values:
+        if count == highest_count:
+            highest_days.append(current_day.isoformat())
+
+        if count == lowest_count:
+            lowest_days.append(current_day.isoformat())
+
+        current_day += timedelta(days=1)
+
+    return (
+        f"Total Calendar Days: {len(daily_values)}\n"
+        f"Average Daily Commands: "
+        f"{average_daily_commands:.2f}\n"
+        f"Daily Standard Deviation: "
+        f"{standard_deviation:.2f}\n"
+        f"Usage Variation: {variation_percentage:.2f}%\n"
+        f"Stability Score: {stability_score:.2f}%\n"
+        f"Stability Classification: {classification}\n"
+        f"Highest Activity Day(s): "
+        f"{', '.join(highest_days)} "
+        f"({highest_count} commands)\n"
+        f"Lowest Activity Day(s): "
+        f"{', '.join(lowest_days)} "
+        f"({lowest_count} commands)"
+    )
+
+
 def get_command_usage_insights():
     data = _load_data()
 
@@ -557,6 +646,8 @@ def get_analytics_report():
         f"{get_hourly_usage_insights()}\n\n"
         "Command Usage Consistency:\n"
         f"{get_command_usage_consistency()}\n\n"
+        "Command Usage Stability:\n"
+        f"{get_command_usage_stability()}\n\n"
         "Session Statistics:\n"
         f"{get_session_statistics()}"
     )

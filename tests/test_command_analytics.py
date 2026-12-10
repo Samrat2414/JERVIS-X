@@ -882,3 +882,154 @@ def test_get_analytics_report_includes_command_usage_consistency(
 
     assert "Command Usage Consistency:" in result
     assert "Command usage consistency test result" in result
+
+
+def test_get_command_usage_stability_reports_stable_usage(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"timestamp": "2026-12-08T09:00:00"},
+                {"timestamp": "2026-12-08T10:00:00"},
+                {"timestamp": "2026-12-09T09:00:00"},
+                {"timestamp": "2026-12-09T10:00:00"},
+                {"timestamp": "2026-12-10T09:00:00"},
+                {"timestamp": "2026-12-10T10:00:00"},
+            ]
+        },
+    )
+
+    result = analytics.get_command_usage_stability()
+
+    assert "Total Calendar Days: 3" in result
+    assert "Average Daily Commands: 2.00" in result
+    assert "Usage Variation: 0.00%" in result
+    assert "Stability Score: 100.00%" in result
+    assert "Stability Classification: Stable" in result
+
+
+def test_get_command_usage_stability_reports_moderate_usage(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"timestamp": "2026-12-08T09:00:00"},
+                {"timestamp": "2026-12-08T10:00:00"},
+                {"timestamp": "2026-12-09T09:00:00"},
+                {"timestamp": "2026-12-09T10:00:00"},
+                {"timestamp": "2026-12-09T11:00:00"},
+                {"timestamp": "2026-12-09T12:00:00"},
+            ]
+        },
+    )
+
+    result = analytics.get_command_usage_stability()
+
+    assert "Usage Variation: 33.33%" in result
+    assert "Stability Score: 66.67%" in result
+    assert "Stability Classification: Moderate" in result
+
+
+def test_get_command_usage_stability_reports_unstable_usage(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"timestamp": "2026-12-08T09:00:00"},
+                *[
+                    {"timestamp": "2026-12-09T09:00:00"}
+                    for _ in range(5)
+                ],
+            ]
+        },
+    )
+
+    result = analytics.get_command_usage_stability()
+
+    assert "Usage Variation: 66.67%" in result
+    assert "Stability Score: 33.33%" in result
+    assert "Stability Classification: Unstable" in result
+
+
+def test_get_command_usage_stability_includes_inactive_days(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"timestamp": "2026-12-08T09:00:00"},
+                {"timestamp": "2026-12-08T10:00:00"},
+                {"timestamp": "2026-12-10T09:00:00"},
+                {"timestamp": "2026-12-10T10:00:00"},
+            ]
+        },
+    )
+
+    result = analytics.get_command_usage_stability()
+
+    assert "Total Calendar Days: 3" in result
+    assert "Average Daily Commands: 1.33" in result
+    assert "Lowest Activity Day(s): 2026-12-09 (0 commands)" in result
+
+
+def test_get_command_usage_stability_ignores_invalid_timestamps(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"timestamp": "2026-12-08T09:00:00"},
+                {"timestamp": "invalid timestamp"},
+                {"timestamp": None},
+                {},
+                None,
+                "invalid entry",
+            ]
+        },
+    )
+
+    result = analytics.get_command_usage_stability()
+
+    assert "Total Calendar Days: 1" in result
+    assert "Stability Classification: Stable" in result
+    assert "Highest Activity Day(s): 2026-12-08 (1 commands)" in result
+
+
+def test_get_command_usage_stability_handles_empty_history(monkeypatch):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": []},
+    )
+
+    result = analytics.get_command_usage_stability()
+
+    assert result == "No command usage stability data available."
+
+
+def test_get_analytics_report_includes_command_usage_stability(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "get_command_usage_stability",
+        lambda: "Command usage stability test result",
+    )
+
+    result = analytics.get_analytics_report()
+
+    assert "Command Usage Stability:" in result
+    assert "Command usage stability test result" in result
