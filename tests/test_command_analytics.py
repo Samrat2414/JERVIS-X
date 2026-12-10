@@ -540,3 +540,83 @@ def test_get_analytics_report_includes_command_usage_insights(
 
     assert "Command Usage Insights:" in result
     assert "Command usage insights test result" in result
+
+
+def test_get_command_usage_distribution_reports_frequency_and_percentages(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"command": "open youtube"},
+                {"command": "open youtube"},
+                {"command": "open youtube"},
+                {"command": "open calculator"},
+                {"command": "open calculator"},
+                {"command": "check battery"},
+                {"command": "check wifi"},
+                {"command": "increase volume"},
+            ]
+        },
+    )
+
+    result = analytics.get_command_usage_distribution()
+
+    assert "Unique Commands Analyzed: 5" in result
+    assert "Commands Used Once: 3 (60.0%)" in result
+    assert "Commands Used Twice: 1 (20.0%)" in result
+    assert "Commands Used 3+ Times: 1 (20.0%)" in result
+
+
+def test_get_command_usage_distribution_counts_case_insensitively(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"command": "Open YouTube"},
+                {"command": "open youtube"},
+                {"command": "OPEN YOUTUBE"},
+                {"command": "Open Calculator"},
+            ]
+        },
+    )
+
+    result = analytics.get_command_usage_distribution()
+
+    assert "Unique Commands Analyzed: 2" in result
+    assert "Commands Used Once: 1 (50.0%)" in result
+    assert "Commands Used 3+ Times: 1 (50.0%)" in result
+
+
+def test_get_command_usage_distribution_handles_empty_history(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": []},
+    )
+
+    result = analytics.get_command_usage_distribution()
+
+    assert result == "No command usage distribution available."
+
+
+def test_get_analytics_report_includes_command_usage_distribution(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "get_command_usage_distribution",
+        lambda: "Command usage distribution test result",
+    )
+
+    result = analytics.get_analytics_report()
+
+    assert "Command Usage Distribution:" in result
+    assert "Command usage distribution test result" in result

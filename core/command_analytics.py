@@ -370,6 +370,40 @@ def get_command_usage_insights():
     )
 
 
+def get_command_usage_distribution():
+    data = _load_data()
+
+    commands = [
+        item["command"].strip().lower()
+        for item in data["commands"]
+        if isinstance(item, dict)
+        and isinstance(item.get("command"), str)
+        and item["command"].strip()
+    ]
+
+    if not commands:
+        return "No command usage distribution available."
+
+    usage_counts = Counter(commands)
+    unique_commands = len(usage_counts)
+
+    used_once = sum(count == 1 for count in usage_counts.values())
+    used_twice = sum(count == 2 for count in usage_counts.values())
+    used_three_or_more = sum(
+        count >= 3 for count in usage_counts.values()
+    )
+
+    return (
+        f"Unique Commands Analyzed: {unique_commands}\n"
+        f"Commands Used Once: {used_once} "
+        f"({used_once / unique_commands * 100:.1f}%)\n"
+        f"Commands Used Twice: {used_twice} "
+        f"({used_twice / unique_commands * 100:.1f}%)\n"
+        f"Commands Used 3+ Times: {used_three_or_more} "
+        f"({used_three_or_more / unique_commands * 100:.1f}%)"
+    )
+
+
 def get_session_statistics():
     data = _load_data()
 
@@ -417,6 +451,8 @@ def get_analytics_report():
         f"{get_hourly_usage_trends()}\n\n"
         "Command Usage Insights:\n"
         f"{get_command_usage_insights()}\n\n"
+        "Command Usage Distribution:\n"
+        f"{get_command_usage_distribution()}\n\n"
         "Hourly Usage Insights:\n"
         f"{get_hourly_usage_insights()}\n\n"
         "Session Statistics:\n"
