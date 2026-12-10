@@ -731,6 +731,113 @@ def get_command_usage_diversity():
     )
 
 
+
+
+def get_command_usage_anomalies():
+    data = _load_data()
+    daily_counts = Counter()
+
+    for item in data["commands"]:
+        if not isinstance(item, dict):
+            continue
+
+        try:
+            timestamp = datetime.fromisoformat(
+                item["timestamp"]
+            )
+        except (ValueError, TypeError, KeyError):
+            continue
+
+        daily_counts[timestamp.date()] += 1
+
+    if not daily_counts:
+        return "No command usage anomaly data available."
+
+    first_day = min(daily_counts)
+    last_day = max(daily_counts)
+
+    daily_values = []
+    daily_records = []
+    current_day = first_day
+
+    while current_day <= last_day:
+        count = daily_counts.get(current_day, 0)
+        daily_values.append(count)
+        daily_records.append((current_day, count))
+        current_day += timedelta(days=1)
+
+    total_days = len(daily_values)
+
+    if total_days < 7:
+        return (
+            "Insufficient history for anomaly detection.\n"
+            f"Available Calendar Days: {total_days}\n"
+            "Required Calendar Days: 7"
+        )
+
+    average_daily_commands = (
+        sum(daily_values) / total_days
+    )
+    standard_deviation = pstdev(daily_values)
+
+    if standard_deviation == 0:
+        return (
+            f"Historical Calendar Days: {total_days}\n"
+            f"Average Daily Commands: "
+            f"{average_daily_commands:.2f}\n"
+            "Anomalies Detected: 0\n"
+            "Anomaly Status: No unusual variation detected."
+        )
+
+    upper_limit = (
+        average_daily_commands
+        + 2 * standard_deviation
+    )
+    lower_limit = max(
+        0,
+        average_daily_commands
+        - 2 * standard_deviation,
+    )
+
+    anomalies = []
+
+    for current_day, count in daily_records:
+        if count > upper_limit:
+            anomalies.append(
+                f"{current_day.isoformat()}: Spike "
+                f"({count} commands)"
+            )
+        elif count < lower_limit:
+            anomalies.append(
+                f"{current_day.isoformat()}: Drop "
+                f"({count} commands)"
+            )
+
+    anomaly_status = (
+        "Unusual usage patterns detected."
+        if anomalies
+        else "No unusual usage patterns detected."
+    )
+
+    anomaly_details = (
+        "\n".join(anomalies)
+        if anomalies
+        else "None"
+    )
+
+    return (
+        f"Historical Calendar Days: {total_days}\n"
+        f"Average Daily Commands: "
+        f"{average_daily_commands:.2f}\n"
+        f"Daily Standard Deviation: "
+        f"{standard_deviation:.2f}\n"
+        f"Upper Anomaly Limit: {upper_limit:.2f}\n"
+        f"Lower Anomaly Limit: {lower_limit:.2f}\n"
+        f"Anomalies Detected: {len(anomalies)}\n"
+        f"Anomaly Status: {anomaly_status}\n"
+        f"Anomaly Details:\n{anomaly_details}"
+    )
+
 def get_session_statistics():
     data = _load_data()
 
@@ -790,6 +897,8 @@ def get_analytics_report():
         f"{get_command_usage_stability()}\n\n"
         "Command Usage Prediction:\n"
         f"{get_command_usage_prediction()}\n\n"
+        "Command Usage Anomalies:\n"
+        f"{get_command_usage_anomalies()}\n\n"
         "Session Statistics:\n"
         f"{get_session_statistics()}"
     )

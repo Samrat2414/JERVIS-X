@@ -1222,3 +1222,185 @@ def test_get_analytics_report_includes_command_usage_prediction(
 
     assert "Command Usage Prediction:" in result
     assert "Command usage prediction test result" in result
+
+
+def test_command_usage_anomalies_handles_empty_history(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": []},
+    )
+
+    result = analytics.get_command_usage_anomalies()
+
+    assert result == (
+        "No command usage anomaly data available."
+    )
+
+
+def test_command_usage_anomalies_requires_seven_days(
+    monkeypatch,
+):
+    start = date(2026, 12, 1)
+
+    commands = [
+        {
+            "timestamp": (
+                start + timedelta(days=offset)
+            ).isoformat() + "T09:00:00"
+        }
+        for offset in range(3)
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_usage_anomalies()
+
+    assert "Insufficient history" in result
+    assert "Available Calendar Days: 3" in result
+    assert "Required Calendar Days: 7" in result
+
+
+def test_command_usage_anomalies_detects_spike(
+    monkeypatch,
+):
+    start = date(2026, 12, 1)
+    commands = []
+
+    for offset in range(7):
+        daily_count = 10 if offset == 6 else 1
+
+        for _ in range(daily_count):
+            commands.append(
+                {
+                    "timestamp": (
+                        start + timedelta(days=offset)
+                    ).isoformat() + "T09:00:00"
+                }
+            )
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_usage_anomalies()
+
+    assert "Anomalies Detected: 1" in result
+    assert "2026-12-07: Spike (10 commands)" in result
+    assert "Unusual usage patterns detected." in result
+
+
+def test_command_usage_anomalies_detects_drop(
+    monkeypatch,
+):
+    start = date(2026, 12, 1)
+    commands = []
+
+    for offset in range(7):
+        daily_count = 0 if offset == 3 else 10
+
+        for _ in range(daily_count):
+            commands.append(
+                {
+                    "timestamp": (
+                        start + timedelta(days=offset)
+                    ).isoformat() + "T09:00:00"
+                }
+            )
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_usage_anomalies()
+
+    assert "Anomalies Detected: 1" in result
+    assert "2026-12-04: Drop (0 commands)" in result
+
+
+def test_command_usage_anomalies_handles_zero_variation(
+    monkeypatch,
+):
+    start = date(2026, 12, 1)
+
+    commands = [
+        {
+            "timestamp": (
+                start + timedelta(days=offset)
+            ).isoformat() + "T09:00:00"
+        }
+        for offset in range(7)
+        for _ in range(2)
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_usage_anomalies()
+
+    assert "Anomalies Detected: 0" in result
+    assert "No unusual variation detected." in result
+
+
+def test_command_usage_anomalies_ignores_invalid_timestamps(
+    monkeypatch,
+):
+    start = date(2026, 12, 1)
+
+    commands = [
+        {
+            "timestamp": (
+                start + timedelta(days=offset)
+            ).isoformat() + "T09:00:00"
+        }
+        for offset in range(7)
+    ]
+
+    commands.extend(
+        [
+            {"timestamp": "invalid timestamp"},
+            {"timestamp": None},
+            {},
+            None,
+            "invalid entry",
+        ]
+    )
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_usage_anomalies()
+
+    assert "Historical Calendar Days: 7" in result
+    assert "Anomalies Detected: 0" in result
+
+
+def test_get_analytics_report_includes_command_usage_anomalies(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "get_command_usage_anomalies",
+        lambda: "Command usage anomalies test result",
+    )
+
+    result = analytics.get_analytics_report()
+
+    assert "Command Usage Anomalies:" in result
+    assert "Command usage anomalies test result" in result
