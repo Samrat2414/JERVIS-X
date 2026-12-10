@@ -353,3 +353,86 @@ def test_get_hourly_usage_trends_handles_timezone_aware_timestamps(
     result = analytics.get_hourly_usage_trends()
 
     assert "09:00 - 09:59: 1 command" in result
+
+
+def test_get_hourly_usage_insights_identifies_most_and_least_active_hours(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"timestamp": "2026-12-09T09:10:00"},
+                {"timestamp": "2026-12-09T09:20:00"},
+                {"timestamp": "2026-12-09T14:10:00"},
+                {"timestamp": "2026-12-09T23:10:00"},
+                {"timestamp": "2026-12-09T23:20:00"},
+                {"timestamp": "2026-12-09T23:30:00"},
+            ]
+        },
+    )
+
+    result = analytics.get_hourly_usage_insights()
+
+    assert "Most Active Hour: 23:00 - 23:59 (3 commands)" in result
+    assert "Least Active Hour: 14:00 - 14:59 (1 command)" in result
+    assert "Peak Usage: 3 commands" in result
+
+
+def test_get_hourly_usage_insights_handles_tied_hours(monkeypatch):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"timestamp": "2026-12-09T08:10:00"},
+                {"timestamp": "2026-12-09T08:20:00"},
+                {"timestamp": "2026-12-09T09:10:00"},
+                {"timestamp": "2026-12-09T09:20:00"},
+                {"timestamp": "2026-12-09T12:10:00"},
+                {"timestamp": "2026-12-09T13:10:00"},
+            ]
+        },
+    )
+
+    result = analytics.get_hourly_usage_insights()
+
+    assert "08:00 - 08:59" in result
+    assert "09:00 - 09:59" in result
+    assert "12:00 - 12:59" in result
+    assert "13:00 - 13:59" in result
+
+
+def test_get_hourly_usage_insights_ignores_invalid_timestamps(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"timestamp": "invalid timestamp"},
+                {"timestamp": None},
+            ]
+        },
+    )
+
+    result = analytics.get_hourly_usage_insights()
+
+    assert result == "No hourly usage insights available."
+
+
+def test_get_analytics_report_includes_hourly_usage_insights(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "get_hourly_usage_insights",
+        lambda: "Hourly insights test result",
+    )
+
+    result = analytics.get_analytics_report()
+
+    assert "Hourly Usage Insights:" in result
+    assert "Hourly insights test result" in result

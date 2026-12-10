@@ -264,6 +264,60 @@ def get_hourly_usage_trends():
     return "\n".join(lines)
 
 
+def get_hourly_usage_insights():
+    data = _load_data()
+    hourly_counts = Counter()
+
+    for item in data["commands"]:
+        try:
+            timestamp = datetime.fromisoformat(
+                item["timestamp"]
+            )
+        except (ValueError, TypeError, KeyError):
+            continue
+
+        hourly_counts[timestamp.hour] += 1
+
+    if not hourly_counts:
+        return "No hourly usage insights available."
+
+    highest_count = max(hourly_counts.values())
+    lowest_count = min(hourly_counts.values())
+
+    most_active_hours = [
+        hour
+        for hour, count in sorted(hourly_counts.items())
+        if count == highest_count
+    ]
+    least_active_hours = [
+        hour
+        for hour, count in sorted(hourly_counts.items())
+        if count == lowest_count
+    ]
+
+    def format_hours(hours):
+        return ", ".join(
+            f"{hour:02d}:00 - {hour:02d}:59"
+            for hour in hours
+        )
+
+    highest_label = (
+        "command" if highest_count == 1 else "commands"
+    )
+    lowest_label = (
+        "command" if lowest_count == 1 else "commands"
+    )
+
+    return (
+        f"Most Active Hour: {format_hours(most_active_hours)} "
+        f"({highest_count} {highest_label})\n"
+        f"Least Active Hour: {format_hours(least_active_hours)} "
+        f"({lowest_count} {lowest_label})\n"
+        f"Peak Usage: {highest_count} {highest_label} "
+        f"at {format_hours(most_active_hours)}."
+    )
+
+
 def get_session_statistics():
     data = _load_data()
 
@@ -309,6 +363,8 @@ def get_analytics_report():
         f"{get_recent_commands(5)}\n\n"
         "Hourly Usage Trends:\n"
         f"{get_hourly_usage_trends()}\n\n"
+        "Hourly Usage Insights:\n"
+        f"{get_hourly_usage_insights()}\n\n"
         "Session Statistics:\n"
         f"{get_session_statistics()}"
     )
