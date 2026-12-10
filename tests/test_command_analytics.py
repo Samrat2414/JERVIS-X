@@ -1,4 +1,5 @@
 ﻿import json
+from datetime import date, timedelta
 
 import pytest
 
@@ -1033,3 +1034,191 @@ def test_get_analytics_report_includes_command_usage_stability(
 
     assert "Command Usage Stability:" in result
     assert "Command usage stability test result" in result
+
+
+def test_command_usage_prediction_handles_empty_history(monkeypatch):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": []},
+    )
+
+    result = analytics.get_command_usage_prediction()
+
+    assert "Insufficient command history" in result
+    assert "7 calendar days" in result
+
+
+def test_command_usage_prediction_rejects_insufficient_history(
+    monkeypatch,
+):
+    start = date(2026, 12, 1)
+
+    commands = [
+        {
+            "timestamp": (
+                start + timedelta(days=offset)
+            ).isoformat() + "T09:00:00"
+        }
+        for offset in range(6)
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_usage_prediction()
+
+    assert "Available: 6 calendar days" in result
+    assert "required: 7" in result
+
+
+def test_command_usage_prediction_uses_latest_seven_day_average(
+    monkeypatch,
+):
+    start = date(2026, 12, 1)
+
+    commands = [
+        {
+            "timestamp": (
+                start + timedelta(days=offset)
+            ).isoformat() + "T09:00:00"
+        }
+        for offset in range(7)
+        for _ in range(offset + 1)
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_usage_prediction()
+
+    assert "Prediction Method: Latest 7-day average" in result
+    assert "Historical Calendar Days: 7" in result
+    assert "2026-12-08: 4.00 commands" in result
+    assert "Total Predicted Commands: 28.00" in result
+    assert "Average Predicted Daily Usage: 4.00" in result
+
+
+def test_command_usage_prediction_uses_weekday_averages(
+    monkeypatch,
+):
+    start = date(2026, 11, 30)
+    commands = []
+
+    for offset in range(14):
+        current_day = start + timedelta(days=offset)
+
+        # Leave the second Monday inactive to verify zero-day handling.
+        if current_day == date(2026, 12, 7):
+            continue
+
+        for _ in range(current_day.weekday() + 1):
+            commands.append(
+                {
+                    "timestamp": (
+                        current_day.isoformat()
+                        + "T09:00:00"
+                    )
+                }
+            )
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_usage_prediction()
+
+    assert (
+        "Prediction Method: Historical weekday averages"
+        in result
+    )
+    assert "Historical Calendar Days: 14" in result
+    assert "2026-12-14: 0.50 commands" in result
+    assert "2026-12-15: 2.00 commands" in result
+    assert "2026-12-20: 7.00 commands" in result
+
+
+def test_command_usage_prediction_ignores_invalid_timestamps(
+    monkeypatch,
+):
+    start = date(2026, 12, 1)
+
+    commands = [
+        {
+            "timestamp": (
+                start + timedelta(days=offset)
+            ).isoformat() + "T09:00:00"
+        }
+        for offset in range(7)
+    ]
+
+    commands.extend(
+        [
+            {"timestamp": "invalid timestamp"},
+            {"timestamp": None},
+            {},
+            None,
+            "invalid entry",
+        ]
+    )
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_usage_prediction()
+
+    assert "Historical Calendar Days: 7" in result
+    assert "2026-12-08: 1.00 commands" in result
+
+
+def test_command_usage_prediction_reports_all_tied_days(
+    monkeypatch,
+):
+    start = date(2026, 12, 1)
+
+    commands = [
+        {
+            "timestamp": (
+                start + timedelta(days=offset)
+            ).isoformat() + "T09:00:00"
+        }
+        for offset in range(7)
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_usage_prediction()
+
+    assert "Expected Busiest Day(s):" in result
+    assert "Expected Quietest Day(s):" in result
+    assert result.count("1.00 commands") >= 9
+
+
+def test_get_analytics_report_includes_command_usage_prediction(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "get_command_usage_prediction",
+        lambda: "Command usage prediction test result",
+    )
+
+    result = analytics.get_analytics_report()
+
+    assert "Command Usage Prediction:" in result
+    assert "Command usage prediction test result" in result

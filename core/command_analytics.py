@@ -454,6 +454,146 @@ def get_command_usage_stability():
     )
 
 
+
+def get_command_usage_prediction():
+    data = _load_data()
+    daily_counts = Counter()
+
+    for item in data["commands"]:
+        if not isinstance(item, dict):
+            continue
+
+        try:
+            timestamp = datetime.fromisoformat(
+                item["timestamp"]
+            )
+        except (ValueError, TypeError, KeyError):
+            continue
+
+        daily_counts[timestamp.date()] += 1
+
+    if not daily_counts:
+        return (
+            "Insufficient command history for prediction. "
+            "At least 7 calendar days are required."
+        )
+
+    first_day = min(daily_counts)
+    last_day = max(daily_counts)
+
+    total_calendar_days = (
+        last_day - first_day
+    ).days + 1
+
+    if total_calendar_days < 7:
+        return (
+            "Insufficient command history for prediction. "
+            f"Available: {total_calendar_days} calendar days; "
+            "required: 7."
+        )
+
+    daily_values = []
+    current_day = first_day
+
+    while current_day <= last_day:
+        daily_values.append(
+            (
+                current_day,
+                daily_counts.get(current_day, 0),
+            )
+        )
+        current_day += timedelta(days=1)
+
+    if total_calendar_days >= 14:
+        weekday_values = {
+            weekday: []
+            for weekday in range(7)
+        }
+
+        for day, count in daily_values:
+            weekday_values[day.weekday()].append(count)
+
+        prediction_method = "Historical weekday averages"
+
+    else:
+        recent_values = [
+            count
+            for _, count in daily_values[-7:]
+        ]
+
+        recent_average = (
+            sum(recent_values) / len(recent_values)
+        )
+
+        prediction_method = "Latest 7-day average"
+
+    forecast = []
+
+    for offset in range(1, 8):
+        forecast_day = last_day + timedelta(days=offset)
+
+        if total_calendar_days >= 14:
+            values = weekday_values[
+                forecast_day.weekday()
+            ]
+            predicted_commands = sum(values) / len(values)
+        else:
+            predicted_commands = recent_average
+
+        forecast.append(
+            (forecast_day, predicted_commands)
+        )
+
+    total_prediction = sum(
+        count for _, count in forecast
+    )
+
+    average_prediction = (
+        total_prediction / len(forecast)
+    )
+
+    highest_prediction = max(
+        count for _, count in forecast
+    )
+    lowest_prediction = min(
+        count for _, count in forecast
+    )
+
+    busiest_days = [
+        day.isoformat()
+        for day, count in forecast
+        if count == highest_prediction
+    ]
+
+    quietest_days = [
+        day.isoformat()
+        for day, count in forecast
+        if count == lowest_prediction
+    ]
+
+    forecast_lines = [
+        f"{day.isoformat()}: {count:.2f} commands"
+        for day, count in forecast
+    ]
+
+    return (
+        f"Prediction Method: {prediction_method}\n"
+        f"Historical Calendar Days: {total_calendar_days}\n"
+        "Next 7 Days Forecast:\n"
+        + "\n".join(forecast_lines)
+        + f"\nTotal Predicted Commands: "
+        f"{total_prediction:.2f}\n"
+        f"Average Predicted Daily Usage: "
+        f"{average_prediction:.2f}\n"
+        f"Expected Busiest Day(s): "
+        f"{', '.join(busiest_days)} "
+        f"({highest_prediction:.2f} commands)\n"
+        f"Expected Quietest Day(s): "
+        f"{', '.join(quietest_days)} "
+        f"({lowest_prediction:.2f} commands)"
+    )
+
+
 def get_command_usage_insights():
     data = _load_data()
 
@@ -648,6 +788,8 @@ def get_analytics_report():
         f"{get_command_usage_consistency()}\n\n"
         "Command Usage Stability:\n"
         f"{get_command_usage_stability()}\n\n"
+        "Command Usage Prediction:\n"
+        f"{get_command_usage_prediction()}\n\n"
         "Session Statistics:\n"
         f"{get_session_statistics()}"
     )
