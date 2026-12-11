@@ -1,4 +1,4 @@
-﻿import json
+import json
 from datetime import date, timedelta
 
 import pytest
@@ -2219,6 +2219,145 @@ def test_get_weekday_usage_distribution_uses_recorded_timezone_date(
 
     assert "Monday: 1 command (100.00%), 1 occurrences, 1.00 average commands" in result
     assert "Busiest Weekday(s): Monday" in result
+
+
+def test_get_weekday_hour_usage_heatmap_counts_weekday_hour_slots(
+    monkeypatch,
+):
+    commands = [
+        {"timestamp": "2026-12-07T09:00:00"},
+        {"timestamp": "2026-12-07T09:30:00"},
+        {"timestamp": "2026-12-08T14:00:00"},
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_weekday_hour_usage_heatmap()
+
+    assert "Total Valid Commands: 3" in result
+    assert "Active Time Slots: 2" in result
+    assert "Monday: " in result
+    assert "09:00=2 (66.67%)" in result
+    assert "Tuesday: " in result
+    assert "14:00=1 (33.33%)" in result
+    assert "Busiest Slot(s): Monday 09:00 (2 commands)" in result
+
+
+def test_get_weekday_hour_usage_heatmap_includes_all_168_slots(
+    monkeypatch,
+):
+    commands = [
+        {"timestamp": "2026-12-07T09:00:00"},
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_weekday_hour_usage_heatmap()
+
+    assert "Weekly Time Slots Analyzed: 168" in result
+    assert "Active Time Slots: 1" in result
+    assert "Activity Score: 0.60%" in result
+    assert result.count(":00=") == 168
+    assert "Quietest Slot(s):" in result
+    assert "Tuesday 00:00" in result
+
+
+def test_get_weekday_hour_usage_heatmap_handles_busiest_and_quietest_ties(
+    monkeypatch,
+):
+    commands = [
+        {"timestamp": "2026-12-07T09:00:00"},
+        {"timestamp": "2026-12-07T09:15:00"},
+        {"timestamp": "2026-12-08T10:00:00"},
+        {"timestamp": "2026-12-08T10:15:00"},
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_weekday_hour_usage_heatmap()
+
+    assert "Busiest Slot(s): Monday 09:00, Tuesday 10:00" in result
+    assert "Quietest Slot(s):" in result
+    assert result.count("0 commands)") == 1
+
+
+@pytest.mark.parametrize(
+    "commands",
+    [
+        [],
+        [
+            {"timestamp": "invalid"},
+            {"timestamp": None},
+            {},
+            None,
+            "invalid record",
+        ],
+    ],
+)
+def test_get_weekday_hour_usage_heatmap_handles_empty_or_invalid_history(
+    monkeypatch,
+    commands,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_weekday_hour_usage_heatmap()
+
+    assert result == (
+        "No weekday-hour usage heatmap data available."
+    )
+
+
+def test_get_weekday_hour_usage_heatmap_uses_recorded_timezone(
+    monkeypatch,
+):
+    commands = [
+        {
+            "timestamp": "2026-12-07T00:30:00+05:30",
+        }
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_weekday_hour_usage_heatmap()
+
+    assert "Monday: " in result
+    assert "00:00=1 (100.00%)" in result
+    assert "Busiest Slot(s): Monday 00:00 (1 commands)" in result
+
+
+def test_get_analytics_report_includes_weekday_hour_usage_heatmap(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "get_weekday_hour_usage_heatmap",
+        lambda: "Weekday-hour heatmap test result",
+    )
+
+    result = analytics.get_analytics_report()
+
+    assert "Weekday-Hour Usage Heatmap:" in result
+    assert "Weekday-hour heatmap test result" in result
 
 
 def test_get_analytics_report_includes_weekday_usage_distribution(

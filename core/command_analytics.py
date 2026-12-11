@@ -517,6 +517,122 @@ def get_weekday_usage_distribution():
     )
 
 
+def get_weekday_hour_usage_heatmap():
+    data = _load_data()
+    commands = data.get("commands", [])
+
+    if not isinstance(commands, list):
+        return "No weekday-hour usage heatmap data available."
+
+    weekday_order = [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday",
+    ]
+
+    slot_counts = {
+        (weekday, hour): 0
+        for weekday in range(7)
+        for hour in range(24)
+    }
+
+    for item in commands:
+        if not isinstance(item, dict):
+            continue
+
+        try:
+            timestamp = datetime.fromisoformat(
+                item["timestamp"]
+            )
+        except (ValueError, TypeError, KeyError):
+            continue
+
+        slot = (
+            timestamp.weekday(),
+            timestamp.hour,
+        )
+
+        slot_counts[slot] += 1
+
+    total_commands = sum(slot_counts.values())
+
+    if total_commands == 0:
+        return "No weekday-hour usage heatmap data available."
+
+    highest_count = max(slot_counts.values())
+    lowest_count = min(slot_counts.values())
+
+    busiest_slots = [
+        (weekday, hour)
+        for (weekday, hour), count in slot_counts.items()
+        if count == highest_count
+    ]
+
+    quietest_slots = [
+        (weekday, hour)
+        for (weekday, hour), count in slot_counts.items()
+        if count == lowest_count
+    ]
+
+    active_slots = sum(
+        count > 0
+        for count in slot_counts.values()
+    )
+
+    activity_score = (
+        active_slots / 168
+    ) * 100
+
+    heatmap_lines = []
+
+    for weekday in range(7):
+        hourly_values = []
+
+        for hour in range(24):
+            count = slot_counts[(weekday, hour)]
+            percentage = (
+                count / total_commands
+            ) * 100
+
+            hourly_values.append(
+                f"{hour:02d}:00={count} "
+                f"({percentage:.2f}%)"
+            )
+
+        heatmap_lines.append(
+            f"{weekday_order[weekday]}: "
+            + " | ".join(hourly_values)
+        )
+
+    busiest_text = ", ".join(
+        f"{weekday_order[weekday]} {hour:02d}:00"
+        for weekday, hour in busiest_slots
+    )
+
+    quietest_text = ", ".join(
+        f"{weekday_order[weekday]} {hour:02d}:00"
+        for weekday, hour in quietest_slots
+    )
+
+    return (
+        f"Total Valid Commands: {total_commands}\n"
+        f"Weekly Time Slots Analyzed: 168\n"
+        f"Active Time Slots: {active_slots}\n"
+        f"Activity Score: {activity_score:.2f}%\n"
+        "Weekday-Hour Heatmap "
+        "(count and percentage of total commands):\n"
+        + "\n".join(heatmap_lines)
+        + f"\nBusiest Slot(s): {busiest_text} "
+        f"({highest_count} commands)"
+        + f"\nQuietest Slot(s): {quietest_text} "
+        f"({lowest_count} commands)"
+    )
+
+
 def get_command_usage_consistency():
     data = _load_data()
     daily_counts = Counter()
@@ -1334,6 +1450,8 @@ def get_analytics_report():
         f"{get_time_of_day_usage_analysis()}\n\n"
         "Weekday Usage Distribution:\n"
         f"{get_weekday_usage_distribution()}\n\n"
+        "Weekday-Hour Usage Heatmap:\n"
+        f"{get_weekday_hour_usage_heatmap()}\n\n"
         "Command Usage Consistency:\n"
         f"{get_command_usage_consistency()}\n\n"
         "Command Usage Stability:\n"
