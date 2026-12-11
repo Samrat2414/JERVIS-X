@@ -2658,3 +2658,145 @@ def test_get_analytics_report_includes_command_activity_streak_analysis(
 
     assert "Command Activity Streak Analysis:" in result
     assert "Command activity streak test result" in result
+
+
+def test_get_command_activity_calendar_displays_daily_counts(
+    monkeypatch,
+):
+    commands = [
+        {"timestamp": "2026-12-01T09:00:00"},
+        {"timestamp": "2026-12-01T10:00:00"},
+        {"timestamp": "2026-12-03T09:00:00"},
+        {"timestamp": "2026-12-03T10:00:00"},
+        {"timestamp": "2026-12-03T11:00:00"},
+        {"timestamp": "2026-12-31T09:00:00"},
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_activity_calendar()
+
+    assert "December 2026" in result
+    assert "Mon" in result and "Sun" in result
+    assert "01:2" in result
+    assert "03:3*" in result
+    assert "31:1" in result
+    assert "Total Commands: 6" in result
+    assert "Active Days: 3" in result
+    assert "2026-12-03" in result
+
+
+def test_get_command_activity_calendar_handles_multiple_months(
+    monkeypatch,
+):
+    commands = [
+        {"timestamp": "2026-11-30T09:00:00"},
+        {"timestamp": "2026-12-01T09:00:00"},
+        {"timestamp": "2027-01-02T09:00:00"},
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_activity_calendar()
+
+    assert "November 2026" in result
+    assert "December 2026" in result
+    assert "January 2027" in result
+    assert result.index("November 2026") < result.index("December 2026")
+    assert result.index("December 2026") < result.index("January 2027")
+
+
+def test_get_command_activity_calendar_handles_leap_year(
+    monkeypatch,
+):
+    commands = [
+        {"timestamp": "2024-02-29T09:00:00"},
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_activity_calendar()
+
+    assert "February 2024" in result
+    assert "29:1*" in result
+    assert "Active Days: 1" in result
+
+
+@pytest.mark.parametrize(
+    "commands",
+    [
+        [],
+        [
+            None,
+            "invalid record",
+            {},
+            {"timestamp": "invalid"},
+            {"timestamp": None},
+        ],
+    ],
+)
+def test_get_command_activity_calendar_handles_empty_or_invalid_history(
+    monkeypatch,
+    commands,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_activity_calendar()
+
+    assert result == "No command activity calendar data available."
+
+
+def test_get_analytics_report_includes_command_activity_calendar(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "get_command_activity_calendar",
+        lambda: "Command activity calendar test result",
+    )
+
+    result = analytics.get_analytics_report()
+
+    assert "Command Activity Calendar:" in result
+    assert "Command activity calendar test result" in result
+
+
+def test_get_command_activity_calendar_marks_all_tied_busiest_days(
+    monkeypatch,
+):
+    commands = [
+        {"timestamp": "2026-12-05T09:00:00"},
+        {"timestamp": "2026-12-05T10:00:00"},
+        {"timestamp": "2026-12-10T09:00:00"},
+        {"timestamp": "2026-12-10T10:00:00"},
+        {"timestamp": "2026-12-15T09:00:00"},
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_activity_calendar()
+
+    assert "05:2*" in result
+    assert "10:2*" in result
+    assert "15:1*" not in result
+    assert "Busiest Day Count: 2" in result

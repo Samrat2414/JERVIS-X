@@ -1,4 +1,5 @@
 import json
+import calendar
 from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -835,6 +836,144 @@ def get_command_activity_streak_analysis():
     )
 
 
+
+def get_command_activity_calendar():
+    data = _load_data()
+    monthly_counts = {}
+    daily_counts = Counter()
+
+    commands = data.get("commands", [])
+
+    if not isinstance(commands, list):
+        return "No command activity calendar data available."
+
+    for item in commands:
+        if not isinstance(item, dict):
+            continue
+
+        try:
+            timestamp = datetime.fromisoformat(
+                item["timestamp"]
+            )
+        except (KeyError, TypeError, ValueError):
+            continue
+
+        activity_date = timestamp.date()
+        daily_counts[activity_date] += 1
+
+        month_key = (
+            activity_date.year,
+            activity_date.month,
+        )
+        monthly_counts[month_key] = (
+            monthly_counts.get(month_key, 0) + 1
+        )
+
+    if not daily_counts:
+        return "No command activity calendar data available."
+
+    busiest_count = max(daily_counts.values())
+    busiest_dates = {
+        activity_date
+        for activity_date, count in daily_counts.items()
+        if count == busiest_count
+    }
+
+    first_date = min(daily_counts)
+    last_date = max(daily_counts)
+
+    calendar_builder = calendar.Calendar(
+        firstweekday=calendar.MONDAY
+    )
+
+    lines = []
+    current_year = first_date.year
+    current_month = first_date.month
+
+    while (current_year, current_month) <= (
+        last_date.year,
+        last_date.month,
+    ):
+        month_key = (current_year, current_month)
+        month_total = monthly_counts.get(month_key, 0)
+
+        lines.append(
+            f"{calendar.month_name[current_month]} {current_year}"
+        )
+        lines.append(" Mon   Tue   Wed   Thu   Fri   Sat   Sun")
+
+        for week in calendar_builder.monthdayscalendar(
+            current_year,
+            current_month,
+        ):
+            cells = []
+
+            for day in week:
+                if day == 0:
+                    cell = "--"
+                else:
+                    activity_date = datetime(
+                        current_year,
+                        current_month,
+                        day,
+                    ).date()
+
+                    count = daily_counts.get(
+                        activity_date,
+                        0,
+                    )
+
+                    if count:
+                        marker = (
+                            "*"
+                            if activity_date in busiest_dates
+                            else ""
+                        )
+                        cell = f"{day:02d}:{count}{marker}"
+                    else:
+                        cell = f"{day:02d}:."
+
+                cells.append(f"{cell:>6}")
+
+            lines.append(" ".join(cells))
+
+        active_days = sum(
+            1
+            for activity_date, count in daily_counts.items()
+            if (
+                activity_date.year,
+                activity_date.month,
+            ) == month_key
+            and count > 0
+        )
+
+        lines.append(
+            f"Month Total: {month_total} commands"
+        )
+        lines.append(f"Active Days: {active_days}")
+        lines.append("")
+
+        if current_month == 12:
+            current_year += 1
+            current_month = 1
+        else:
+            current_month += 1
+
+    busiest_date_text = ", ".join(
+        activity_date.isoformat()
+        for activity_date in sorted(busiest_dates)
+    )
+
+    return (
+        "COMMAND ACTIVITY CALENDAR\n"
+        + "\n".join(lines)
+        + f"Total Commands: {sum(daily_counts.values())}\n"
+        + f"Active Days: {len(daily_counts)}\n"
+        + f"Busiest Day Count: {busiest_count}\n"
+        + f"Busiest Date(s): {busiest_date_text}"
+    )
+
+
 def get_command_usage_consistency():
     data = _load_data()
     daily_counts = Counter()
@@ -1658,6 +1797,8 @@ def get_analytics_report():
         f"{get_weekday_weekend_usage_comparison()}\n\n"
         "Command Activity Streak Analysis:\n"
         f"{get_command_activity_streak_analysis()}\n\n"
+        "Command Activity Calendar:\n"
+        f"{get_command_activity_calendar()}\n\n"
         "Command Usage Consistency:\n"
         f"{get_command_usage_consistency()}\n\n"
         "Command Usage Stability:\n"
