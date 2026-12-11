@@ -718,6 +718,123 @@ def get_weekday_weekend_usage_comparison():
     )
 
 
+def get_command_activity_streak_analysis():
+    data = _load_data()
+    commands = data.get("commands", [])
+
+    if not isinstance(commands, list):
+        return "No command activity streak data available."
+
+    daily_counts = Counter()
+
+    for item in commands:
+        if not isinstance(item, dict):
+            continue
+
+        try:
+            timestamp = datetime.fromisoformat(item["timestamp"])
+        except (ValueError, TypeError, KeyError):
+            continue
+
+        daily_counts[timestamp.date()] += 1
+
+    if not daily_counts:
+        return "No command activity streak data available."
+
+    first_day = min(daily_counts)
+    last_day = max(daily_counts)
+
+    total_commands = sum(daily_counts.values())
+    active_days = len(daily_counts)
+    historical_days = (last_day - first_day).days + 1
+    inactive_days = historical_days - active_days
+    average_commands = total_commands / active_days
+
+    active_streaks = []
+    inactive_streaks = []
+
+    current_day = first_day
+    streak_start = first_day
+    previous_active = first_day in daily_counts
+    streak_length = 0
+
+    while current_day <= last_day:
+        is_active = current_day in daily_counts
+
+        if is_active == previous_active:
+            streak_length += 1
+        else:
+            streak_end = current_day - timedelta(days=1)
+
+            if previous_active:
+                active_streaks.append(
+                    (streak_start, streak_end, streak_length)
+                )
+            else:
+                inactive_streaks.append(
+                    (streak_start, streak_end, streak_length)
+                )
+
+            streak_start = current_day
+            streak_length = 1
+            previous_active = is_active
+
+        current_day += timedelta(days=1)
+
+    streak_end = last_day
+
+    if previous_active:
+        active_streaks.append(
+            (streak_start, streak_end, streak_length)
+        )
+    else:
+        inactive_streaks.append(
+            (streak_start, streak_end, streak_length)
+        )
+
+    longest_active = max(
+        streak[2] for streak in active_streaks
+    )
+
+    longest_inactive = max(
+        (streak[2] for streak in inactive_streaks),
+        default=0,
+    )
+
+    current_streak = (
+        active_streaks[-1][2]
+        if active_streaks[-1][1] == last_day
+        else 0
+    )
+
+    longest_active_ranges = [
+        f"{start.isoformat()} to {end.isoformat()}"
+        for start, end, length in active_streaks
+        if length == longest_active
+    ]
+
+    longest_inactive_ranges = [
+        f"{start.isoformat()} to {end.isoformat()}"
+        for start, end, length in inactive_streaks
+        if length == longest_inactive
+    ]
+
+    return (
+        f"Total Valid Commands: {total_commands}\n"
+        f"Historical Calendar Days: {historical_days}\n"
+        f"Total Active Days: {active_days}\n"
+        f"Total Inactive Days: {inactive_days}\n"
+        f"Longest Active-Day Streak: {longest_active} days\n"
+        f"Current Active-Day Streak: {current_streak} days\n"
+        f"Longest Inactive-Day Gap: {longest_inactive} days\n"
+        f"Average Commands per Active Day: {average_commands:.2f}\n"
+        "Longest Active Streak Date Range(s): "
+        f"{'; '.join(longest_active_ranges)}\n"
+        "Longest Inactive Gap Date Range(s): "
+        f"{'; '.join(longest_inactive_ranges) if longest_inactive_ranges else 'None'}"
+    )
+
+
 def get_command_usage_consistency():
     data = _load_data()
     daily_counts = Counter()
@@ -1539,6 +1656,8 @@ def get_analytics_report():
         f"{get_weekday_hour_usage_heatmap()}\n\n"
         "Weekday vs Weekend Usage Comparison:\n"
         f"{get_weekday_weekend_usage_comparison()}\n\n"
+        "Command Activity Streak Analysis:\n"
+        f"{get_command_activity_streak_analysis()}\n\n"
         "Command Usage Consistency:\n"
         f"{get_command_usage_consistency()}\n\n"
         "Command Usage Stability:\n"

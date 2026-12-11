@@ -2524,3 +2524,137 @@ def test_get_analytics_report_includes_weekday_weekend_comparison(
 
     assert "Weekday vs Weekend Usage Comparison:" in result
     assert "Weekday-weekend comparison test result" in result
+
+
+def test_get_command_activity_streak_analysis_calculates_streaks(
+    monkeypatch,
+):
+    start = date(2026, 12, 7)
+
+    daily_counts = {
+        0: 2,
+        1: 1,
+        3: 1,
+        4: 2,
+        5: 1,
+        8: 1,
+    }
+
+    commands = []
+
+    for offset, count in daily_counts.items():
+        for _ in range(count):
+            commands.append({
+                "timestamp": (
+                    start + timedelta(days=offset)
+                ).isoformat() + "T09:00:00",
+            })
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_activity_streak_analysis()
+
+    assert "Total Valid Commands: 8" in result
+    assert "Total Active Days: 6" in result
+    assert "Total Inactive Days: 3" in result
+    assert "Longest Active-Day Streak: 3 days" in result
+    assert "Current Active-Day Streak: 1 days" in result
+    assert "Longest Inactive-Day Gap: 2 days" in result
+    assert "Average Commands per Active Day: 1.33" in result
+
+
+def test_get_command_activity_streak_analysis_handles_tied_streaks(
+    monkeypatch,
+):
+    start = date(2026, 12, 7)
+
+    commands = [
+        {
+            "timestamp": (
+                start + timedelta(days=offset)
+            ).isoformat() + "T09:00:00",
+        }
+        for offset in (0, 1, 4, 5)
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_activity_streak_analysis()
+
+    assert "Longest Active-Day Streak: 2 days" in result
+    assert "Current Active-Day Streak: 2 days" in result
+    assert "Longest Inactive-Day Gap: 2 days" in result
+
+
+@pytest.mark.parametrize(
+    "commands",
+    [
+        [],
+        [
+            None,
+            "invalid record",
+            {},
+            {"timestamp": "invalid"},
+            {"timestamp": None},
+        ],
+    ],
+)
+def test_get_command_activity_streak_analysis_handles_empty_or_invalid_history(
+    monkeypatch,
+    commands,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_activity_streak_analysis()
+
+    assert result == (
+        "No command activity streak data available."
+    )
+
+
+def test_get_command_activity_streak_analysis_uses_recorded_timezone(
+    monkeypatch,
+):
+    commands = [
+        {"timestamp": "2026-12-11T23:30:00+05:30"},
+        {"timestamp": "2026-12-12T00:30:00+05:30"},
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_activity_streak_analysis()
+
+    assert "Total Active Days: 2" in result
+    assert "Longest Active-Day Streak: 2 days" in result
+    assert "Current Active-Day Streak: 2 days" in result
+
+
+def test_get_analytics_report_includes_command_activity_streak_analysis(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "get_command_activity_streak_analysis",
+        lambda: "Command activity streak test result",
+    )
+
+    result = analytics.get_analytics_report()
+
+    assert "Command Activity Streak Analysis:" in result
+    assert "Command activity streak test result" in result
