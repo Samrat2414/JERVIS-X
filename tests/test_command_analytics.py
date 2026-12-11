@@ -439,6 +439,154 @@ def test_get_analytics_report_includes_hourly_usage_insights(
     assert "Hourly insights test result" in result
 
 
+def test_time_of_day_usage_analysis_classifies_all_boundaries(
+    monkeypatch,
+):
+    timestamps = [
+        "2026-12-09T04:59:00",
+        "2026-12-09T05:00:00",
+        "2026-12-09T11:59:00",
+        "2026-12-09T12:00:00",
+        "2026-12-09T16:59:00",
+        "2026-12-09T17:00:00",
+        "2026-12-09T20:59:00",
+        "2026-12-09T21:00:00",
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"timestamp": timestamp}
+                for timestamp in timestamps
+            ]
+        },
+    )
+
+    result = analytics.get_time_of_day_usage_analysis()
+
+    assert "Total Valid Commands: 8" in result
+    assert "Morning: 2 commands (25.00%)" in result
+    assert "Afternoon: 2 commands (25.00%)" in result
+    assert "Evening: 2 commands (25.00%)" in result
+    assert "Night: 2 commands (25.00%)" in result
+
+
+def test_time_of_day_usage_analysis_calculates_percentages(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"timestamp": "2026-12-09T08:00:00"},
+                {"timestamp": "2026-12-09T09:00:00"},
+                {"timestamp": "2026-12-09T13:00:00"},
+                {"timestamp": "2026-12-09T18:00:00"},
+            ]
+        },
+    )
+
+    result = analytics.get_time_of_day_usage_analysis()
+
+    assert "Morning: 2 commands (50.00%)" in result
+    assert "Afternoon: 1 command (25.00%)" in result
+    assert "Evening: 1 command (25.00%)" in result
+    assert "Night: 0 commands (0.00%)" in result
+    assert "Busiest Period: Morning (2 commands)" in result
+
+
+def test_time_of_day_usage_analysis_reports_tied_busiest_periods(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"timestamp": "2026-12-09T08:00:00"},
+                {"timestamp": "2026-12-09T09:00:00"},
+                {"timestamp": "2026-12-09T22:00:00"},
+                {"timestamp": "2026-12-09T23:00:00"},
+            ]
+        },
+    )
+
+    result = analytics.get_time_of_day_usage_analysis()
+
+    assert "Busiest Period: Morning, Night (2 commands)" in result
+
+
+def test_time_of_day_usage_analysis_handles_empty_and_invalid_history(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": []},
+    )
+
+    assert (
+        analytics.get_time_of_day_usage_analysis()
+        == "No time-of-day usage data available."
+    )
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"timestamp": "invalid timestamp"},
+                {"timestamp": None},
+                {},
+                None,
+                "invalid record",
+            ]
+        },
+    )
+
+    assert (
+        analytics.get_time_of_day_usage_analysis()
+        == "No time-of-day usage data available."
+    )
+
+
+def test_time_of_day_usage_analysis_handles_timezone_aware_timestamps(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"timestamp": "2026-12-09T09:30:00+05:30"}
+            ]
+        },
+    )
+
+    result = analytics.get_time_of_day_usage_analysis()
+
+    assert "Morning: 1 command (100.00%)" in result
+    assert "Busiest Period: Morning (1 command)" in result
+
+
+def test_get_analytics_report_includes_time_of_day_usage_analysis(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "get_time_of_day_usage_analysis",
+        lambda: "Time-of-day analysis test result",
+    )
+
+    result = analytics.get_analytics_report()
+
+    assert "Time-of-Day Usage Analysis:" in result
+    assert "Time-of-day analysis test result" in result
+
+
 def test_get_command_usage_insights_reports_counts_and_percentages(
     monkeypatch,
 ):

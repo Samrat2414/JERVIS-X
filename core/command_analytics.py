@@ -319,6 +319,83 @@ def get_hourly_usage_insights():
     )
 
 
+def get_time_of_day_usage_analysis():
+    data = _load_data()
+    commands = data.get("commands", [])
+
+    if not isinstance(commands, list):
+        return "No time-of-day usage data available."
+
+    period_counts = Counter(
+        {
+            "Morning": 0,
+            "Afternoon": 0,
+            "Evening": 0,
+            "Night": 0,
+        }
+    )
+
+    for item in commands:
+        if not isinstance(item, dict):
+            continue
+
+        try:
+            timestamp = datetime.fromisoformat(
+                item["timestamp"]
+            )
+        except (ValueError, TypeError, KeyError):
+            continue
+
+        hour = timestamp.hour
+
+        if 5 <= hour < 12:
+            period = "Morning"
+        elif 12 <= hour < 17:
+            period = "Afternoon"
+        elif 17 <= hour < 21:
+            period = "Evening"
+        else:
+            period = "Night"
+
+        period_counts[period] += 1
+
+    total_commands = sum(period_counts.values())
+
+    if total_commands == 0:
+        return "No time-of-day usage data available."
+
+    lines = []
+
+    for period, count in period_counts.items():
+        percentage = (count / total_commands) * 100
+        label = "command" if count == 1 else "commands"
+
+        lines.append(
+            f"{period}: {count} {label} "
+            f"({percentage:.2f}%)"
+        )
+
+    highest_count = max(period_counts.values())
+
+    busiest_periods = [
+        period
+        for period, count in period_counts.items()
+        if count == highest_count
+    ]
+
+    busiest_label = ", ".join(busiest_periods)
+    busiest_command_label = (
+        "command" if highest_count == 1 else "commands"
+    )
+
+    return (
+        f"Total Valid Commands: {total_commands}\n"
+        + "\n".join(lines)
+        + f"\nBusiest Period: {busiest_label} "
+        f"({highest_count} {busiest_command_label})"
+    )
+
+
 def get_command_usage_consistency():
     data = _load_data()
     daily_counts = Counter()
@@ -1132,6 +1209,8 @@ def get_analytics_report():
         f"{get_command_usage_diversity()}\n\n"
         "Hourly Usage Insights:\n"
         f"{get_hourly_usage_insights()}\n\n"
+        "Time-of-Day Usage Analysis:\n"
+        f"{get_time_of_day_usage_analysis()}\n\n"
         "Command Usage Consistency:\n"
         f"{get_command_usage_consistency()}\n\n"
         "Command Usage Stability:\n"
