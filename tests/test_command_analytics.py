@@ -2373,3 +2373,154 @@ def test_get_analytics_report_includes_weekday_usage_distribution(
 
     assert "Weekday Usage Distribution:" in result
     assert "Weekday distribution test result" in result
+
+
+def test_get_weekday_weekend_usage_comparison_counts_and_percentages(
+    monkeypatch,
+):
+    start = date(2026, 12, 7)
+
+    daily_counts = {0: 2, 4: 1, 5: 3, 6: 2}
+    commands = []
+
+    for offset, count in daily_counts.items():
+        for _ in range(count):
+            commands.append({
+                "timestamp": (
+                    start + timedelta(days=offset)
+                ).isoformat() + "T09:00:00",
+            })
+
+    monkeypatch.setattr(
+        analytics, "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_weekday_weekend_usage_comparison()
+
+    assert "Total Valid Commands: 8" in result
+    assert "Weekday Commands: 3" in result
+    assert "Weekend Commands: 5" in result
+    assert "Weekday Activity Share: 37.50%" in result
+    assert "Weekend Activity Share: 62.50%" in result
+    assert "More Active Group: Weekend" in result
+
+
+def test_get_weekday_weekend_usage_comparison_counts_inactive_days(
+    monkeypatch,
+):
+    start = date(2026, 12, 7)
+
+    commands = [
+        {
+            "timestamp": (
+                start + timedelta(days=offset)
+            ).isoformat() + "T09:00:00",
+        }
+        for offset in (0, 5, 7)
+    ]
+
+    monkeypatch.setattr(
+        analytics, "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_weekday_weekend_usage_comparison()
+
+    assert "Historical Calendar Days: 8" in result
+    assert "Weekday Calendar Days: 6" in result
+    assert "Weekend Calendar Days: 2" in result
+    assert "Weekday Average: 0.33 commands/day" in result
+    assert "Weekend Average: 0.50 commands/day" in result
+    assert "More Active Group: Weekend" in result
+
+
+def test_get_weekday_weekend_usage_comparison_handles_tied_groups(
+    monkeypatch,
+):
+    start = date(2026, 12, 7)
+
+    commands = [
+        {
+            "timestamp": (
+                start + timedelta(days=offset)
+            ).isoformat() + "T09:00:00",
+        }
+        for offset in range(7)
+    ]
+
+    monkeypatch.setattr(
+        analytics, "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_weekday_weekend_usage_comparison()
+
+    assert "Weekday Commands: 5" in result
+    assert "Weekend Commands: 2" in result
+    assert "Weekday Average: 1.00 commands/day" in result
+    assert "Weekend Average: 1.00 commands/day" in result
+    assert "More Active Group: Tie" in result
+
+
+@pytest.mark.parametrize(
+    "commands",
+    [
+        [],
+        [
+            None,
+            "invalid record",
+            {},
+            {"timestamp": "invalid"},
+            {"timestamp": None},
+        ],
+    ],
+)
+def test_get_weekday_weekend_usage_comparison_handles_empty_or_invalid_history(
+    monkeypatch,
+    commands,
+):
+    monkeypatch.setattr(
+        analytics, "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_weekday_weekend_usage_comparison()
+
+    assert result == (
+        "No weekday-weekend usage comparison data available."
+    )
+
+
+def test_get_weekday_weekend_usage_comparison_uses_recorded_timezone(
+    monkeypatch,
+):
+    commands = [
+        {"timestamp": "2026-12-12T00:30:00+05:30"}
+    ]
+
+    monkeypatch.setattr(
+        analytics, "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_weekday_weekend_usage_comparison()
+
+    assert "Weekend Commands: 1" in result
+    assert "Saturday" in result
+    assert "Weekend Activity Share: 100.00%" in result
+
+
+def test_get_analytics_report_includes_weekday_weekend_comparison(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "get_weekday_weekend_usage_comparison",
+        lambda: "Weekday-weekend comparison test result",
+    )
+
+    result = analytics.get_analytics_report()
+
+    assert "Weekday vs Weekend Usage Comparison:" in result
+    assert "Weekday-weekend comparison test result" in result

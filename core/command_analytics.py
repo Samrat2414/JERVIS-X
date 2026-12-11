@@ -633,6 +633,91 @@ def get_weekday_hour_usage_heatmap():
     )
 
 
+def get_weekday_weekend_usage_comparison():
+    data = _load_data()
+    commands = data.get("commands", [])
+
+    if not isinstance(commands, list):
+        return "No weekday-weekend usage comparison data available."
+
+    daily_counts = Counter()
+
+    for item in commands:
+        if not isinstance(item, dict):
+            continue
+
+        try:
+            timestamp = datetime.fromisoformat(item["timestamp"])
+        except (ValueError, TypeError, KeyError):
+            continue
+
+        daily_counts[timestamp.date()] += 1
+
+    if not daily_counts:
+        return "No weekday-weekend usage comparison data available."
+
+    first_day = min(daily_counts)
+    last_day = max(daily_counts)
+
+    weekday_commands = 0
+    weekend_commands = 0
+    weekday_days = 0
+    weekend_days = 0
+
+    current_day = first_day
+
+    while current_day <= last_day:
+        count = daily_counts.get(current_day, 0)
+
+        if current_day.weekday() < 5:
+            weekday_days += 1
+            weekday_commands += count
+        else:
+            weekend_days += 1
+            weekend_commands += count
+
+        current_day += timedelta(days=1)
+
+    total_commands = weekday_commands + weekend_commands
+    historical_days = (last_day - first_day).days + 1
+
+    weekday_share = weekday_commands / total_commands * 100
+    weekend_share = weekend_commands / total_commands * 100
+
+    weekday_average = (
+        weekday_commands / weekday_days if weekday_days else 0
+    )
+    weekend_average = (
+        weekend_commands / weekend_days if weekend_days else 0
+    )
+
+    if weekday_average > weekend_average:
+        more_active = "Weekday"
+    elif weekend_average > weekday_average:
+        more_active = "Weekend"
+    else:
+        more_active = "Tie"
+
+    recorded_day_names = ", ".join(
+        sorted({day.strftime("%A") for day in daily_counts})
+    )
+
+    return (
+        f"Total Valid Commands: {total_commands}\n"
+        f"Historical Calendar Days: {historical_days}\n"
+        f"Weekday Calendar Days: {weekday_days}\n"
+        f"Weekend Calendar Days: {weekend_days}\n"
+        f"Recorded Command Weekdays: {recorded_day_names}\n"
+        f"Weekday Commands: {weekday_commands}\n"
+        f"Weekend Commands: {weekend_commands}\n"
+        f"Weekday Activity Share: {weekday_share:.2f}%\n"
+        f"Weekend Activity Share: {weekend_share:.2f}%\n"
+        f"Weekday Average: {weekday_average:.2f} commands/day\n"
+        f"Weekend Average: {weekend_average:.2f} commands/day\n"
+        f"More Active Group: {more_active}"
+    )
+
+
 def get_command_usage_consistency():
     data = _load_data()
     daily_counts = Counter()
@@ -1452,6 +1537,8 @@ def get_analytics_report():
         f"{get_weekday_usage_distribution()}\n\n"
         "Weekday-Hour Usage Heatmap:\n"
         f"{get_weekday_hour_usage_heatmap()}\n\n"
+        "Weekday vs Weekend Usage Comparison:\n"
+        f"{get_weekday_weekend_usage_comparison()}\n\n"
         "Command Usage Consistency:\n"
         f"{get_command_usage_consistency()}\n\n"
         "Command Usage Stability:\n"
