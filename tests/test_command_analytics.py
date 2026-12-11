@@ -2076,3 +2076,161 @@ def test_get_analytics_report_includes_command_frequency_anomalies(
 
     assert "Command Frequency Changes:" in result
     assert "Command frequency changes test result" in result
+
+
+# V135: Weekday Usage Distribution Tests
+
+def test_get_weekday_usage_distribution_counts_and_percentages(
+    monkeypatch,
+):
+    commands = []
+
+    daily_counts = {
+        0: 2,
+        2: 1,
+        4: 3,
+    }
+
+    start = date(2026, 12, 7)  # Monday
+
+    for offset, count in daily_counts.items():
+        for _ in range(count):
+            commands.append(
+                {
+                    "command": "open youtube",
+                    "timestamp": (
+                        start + timedelta(days=offset)
+                    ).isoformat() + "T09:00:00",
+                }
+            )
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_weekday_usage_distribution()
+
+    assert "Total Valid Commands: 6" in result
+    assert "Historical Calendar Days: 5" in result
+    assert "Monday: 2 commands (33.33%), 1 occurrences, 2.00 average commands" in result
+    assert "Wednesday: 1 command (16.67%), 1 occurrences, 1.00 average commands" in result
+    assert "Friday: 3 commands (50.00%), 1 occurrences, 3.00 average commands" in result
+    assert "Busiest Weekday(s): Friday" in result
+    assert "Quietest Weekday(s): Tuesday, Thursday" in result
+
+
+def test_get_weekday_usage_distribution_counts_inactive_calendar_days(
+    monkeypatch,
+):
+    start = date(2026, 12, 7)  # Monday
+
+    commands = [
+        {
+            "command": "open youtube",
+            "timestamp": (
+                start + timedelta(days=offset)
+            ).isoformat() + "T09:00:00",
+        }
+        for offset in (0, 1, 7)
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_weekday_usage_distribution()
+
+    assert "Historical Calendar Days: 8" in result
+    assert "Monday: 2 commands (66.67%), 2 occurrences, 1.00 average commands" in result
+    assert "Tuesday: 1 command (33.33%), 1 occurrences, 1.00 average commands" in result
+    assert "Wednesday: 0 commands (0.00%), 1 occurrences, 0.00 average commands" in result
+
+
+def test_get_weekday_usage_distribution_handles_tied_weekdays(
+    monkeypatch,
+):
+    start = date(2026, 12, 7)
+
+    commands = [
+        {
+            "command": "open youtube",
+            "timestamp": (
+                start + timedelta(days=offset)
+            ).isoformat() + "T09:00:00",
+        }
+        for offset in range(7)
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_weekday_usage_distribution()
+
+    assert "Busiest Weekday(s): Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday" in result
+    assert "Quietest Weekday(s): Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday" in result
+
+
+def test_get_weekday_usage_distribution_handles_empty_and_invalid_history(
+    monkeypatch,
+):
+    commands = [
+        None,
+        "invalid record",
+        {},
+        {"command": "open youtube", "timestamp": "invalid"},
+        {"command": "open google", "timestamp": None},
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_weekday_usage_distribution()
+
+    assert result == "No weekday usage distribution data available."
+
+
+def test_get_weekday_usage_distribution_uses_recorded_timezone_date(
+    monkeypatch,
+):
+    commands = [
+        {
+            "command": "open youtube",
+            "timestamp": "2026-12-07T00:30:00+05:30",
+        }
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_weekday_usage_distribution()
+
+    assert "Monday: 1 command (100.00%), 1 occurrences, 1.00 average commands" in result
+    assert "Busiest Weekday(s): Monday" in result
+
+
+def test_get_analytics_report_includes_weekday_usage_distribution(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "get_weekday_usage_distribution",
+        lambda: "Weekday distribution test result",
+    )
+
+    result = analytics.get_analytics_report()
+
+    assert "Weekday Usage Distribution:" in result
+    assert "Weekday distribution test result" in result

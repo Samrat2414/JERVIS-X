@@ -396,6 +396,127 @@ def get_time_of_day_usage_analysis():
     )
 
 
+def get_weekday_usage_distribution():
+    data = _load_data()
+    commands = data.get("commands", [])
+
+    if not isinstance(commands, list):
+        return "No weekday usage distribution data available."
+
+    daily_counts = Counter()
+
+    for item in commands:
+        if not isinstance(item, dict):
+            continue
+
+        try:
+            timestamp = datetime.fromisoformat(
+                item["timestamp"]
+            )
+        except (ValueError, TypeError, KeyError):
+            continue
+
+        daily_counts[timestamp.date()] += 1
+
+    if not daily_counts:
+        return "No weekday usage distribution data available."
+
+    first_day = min(daily_counts)
+    last_day = max(daily_counts)
+
+    weekday_counts = Counter()
+    weekday_occurrences = Counter()
+
+    current_day = first_day
+
+    while current_day <= last_day:
+        weekday = current_day.strftime("%A")
+
+        weekday_counts[weekday] += daily_counts.get(
+            current_day,
+            0,
+        )
+        weekday_occurrences[weekday] += 1
+
+        current_day += timedelta(days=1)
+
+    total_commands = sum(weekday_counts.values())
+
+    if total_commands == 0:
+        return "No weekday usage distribution data available."
+
+    weekday_order = [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday",
+    ]
+
+    averages = {
+        weekday: (
+            weekday_counts[weekday]
+            / weekday_occurrences[weekday]
+        )
+        for weekday in weekday_order
+        if weekday_occurrences[weekday] > 0
+    }
+
+    lines = []
+
+    for weekday in weekday_order:
+        count = weekday_counts[weekday]
+        occurrences = weekday_occurrences[weekday]
+
+        if occurrences == 0:
+            continue
+
+        percentage = (
+            count / total_commands
+        ) * 100
+
+        average = averages[weekday]
+
+        lines.append(
+            f"{weekday}: {count} {'command' if count == 1 else 'commands'} "
+            f"({percentage:.2f}%), "
+            f"{occurrences} occurrences, "
+            f"{average:.2f} average commands"
+        )
+
+    highest_average = max(averages.values())
+    lowest_average = min(averages.values())
+
+    busiest_days = [
+        weekday
+        for weekday in weekday_order
+        if weekday in averages
+        and averages[weekday] == highest_average
+    ]
+
+    quietest_days = [
+        weekday
+        for weekday in weekday_order
+        if weekday in averages
+        and averages[weekday] == lowest_average
+    ]
+
+    return (
+        f"Total Valid Commands: {total_commands}\n"
+        f"Historical Calendar Days: "
+        f"{(last_day - first_day).days + 1}\n"
+        + "\n".join(lines)
+        + f"\nBusiest Weekday(s): "
+        f"{', '.join(busiest_days)} "
+        f"({highest_average:.2f} average commands)"
+        + f"\nQuietest Weekday(s): "
+        f"{', '.join(quietest_days)} "
+        f"({lowest_average:.2f} average commands)"
+    )
+
+
 def get_command_usage_consistency():
     data = _load_data()
     daily_counts = Counter()
@@ -1211,6 +1332,8 @@ def get_analytics_report():
         f"{get_hourly_usage_insights()}\n\n"
         "Time-of-Day Usage Analysis:\n"
         f"{get_time_of_day_usage_analysis()}\n\n"
+        "Weekday Usage Distribution:\n"
+        f"{get_weekday_usage_distribution()}\n\n"
         "Command Usage Consistency:\n"
         f"{get_command_usage_consistency()}\n\n"
         "Command Usage Stability:\n"
