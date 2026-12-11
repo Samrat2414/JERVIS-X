@@ -891,6 +891,112 @@ def get_command_usage_anomalies():
     )
 
 
+def get_command_frequency_anomalies():
+    data = _load_data()
+    commands = data.get("commands", [])
+
+    if not isinstance(commands, list) or not commands:
+        return "No command frequency change data available."
+
+    command_records = []
+
+    for item in commands:
+        if not isinstance(item, dict):
+            continue
+
+        command = item.get("command")
+
+        if not isinstance(command, str) or not command.strip():
+            continue
+
+        try:
+            timestamp = datetime.fromisoformat(
+                item["timestamp"]
+            )
+        except (ValueError, TypeError, KeyError):
+            continue
+
+        command_records.append(
+            (timestamp.date(), command.strip().casefold())
+        )
+
+    if not command_records:
+        return "No command frequency change data available."
+
+    first_day = min(record[0] for record in command_records)
+    last_day = max(record[0] for record in command_records)
+
+    total_days = (last_day - first_day).days + 1
+
+    if total_days < 14:
+        return (
+            "Insufficient history for command frequency analysis.\n"
+            f"Available Calendar Days: {total_days}\n"
+            "14 calendar days required."
+        )
+
+    previous_counts = Counter()
+    recent_counts = Counter()
+
+    previous_end = first_day + timedelta(days=7)
+    recent_start = last_day - timedelta(days=6)
+
+    for current_day, command in command_records:
+        if first_day <= current_day < previous_end:
+            previous_counts[command] += 1
+        elif recent_start <= current_day <= last_day:
+            recent_counts[command] += 1
+
+    changes = []
+
+    for command in sorted(
+        set(previous_counts) | set(recent_counts)
+    ):
+        previous = previous_counts.get(command, 0)
+        recent = recent_counts.get(command, 0)
+
+        if previous == 0 and recent > 0:
+            classification = "New"
+            percentage_text = "N/A"
+        elif previous > 0 and recent == 0:
+            classification = "Decreasing"
+            percentage_text = "-100.00%"
+        else:
+            percentage_change = (
+                (recent - previous) / previous
+            ) * 100
+
+            if percentage_change > 10:
+                classification = "Increasing"
+            elif percentage_change < -10:
+                classification = "Decreasing"
+            else:
+                continue
+
+            percentage_text = f"{percentage_change:+.2f}%"
+
+        changes.append(
+            f"{command}: {classification} "
+            f"({percentage_text}; {previous} -> {recent})"
+        )
+
+    change_details = (
+        "\n".join(changes)
+        if changes
+        else "No unusual command frequency changes detected."
+    )
+
+    return (
+        f"Historical Calendar Days: {total_days}\n"
+        f"Previous Period Commands: "
+        f"{sum(previous_counts.values())}\n"
+        f"Recent Period Commands: "
+        f"{sum(recent_counts.values())}\n"
+        f"Frequency Changes Detected: {len(changes)}\n"
+        f"Command Frequency Changes:\n{change_details}"
+    )
+
+
 def get_command_usage_trend():
     data = _load_data()
     daily_counts = Counter()
@@ -1034,6 +1140,8 @@ def get_analytics_report():
         f"{get_command_usage_prediction()}\n\n"
         "Command Usage Anomalies:\n"
         f"{get_command_usage_anomalies()}\n\n"
+        "Command Frequency Changes:\n"
+        f"{get_command_frequency_anomalies()}\n\n"
         "Command Usage Trend:\n"
         f"{get_command_usage_trend()}\n\n"
         "Session Statistics:\n"

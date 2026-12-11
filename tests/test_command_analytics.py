@@ -1695,3 +1695,236 @@ def test_prediction_trend_reports_insufficient_history(monkeypatch):
 
     assert "Usage Trend: Insufficient history" in result
     assert "14 calendar days required" in result
+
+
+def test_command_frequency_anomalies_handles_empty_history(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": []},
+    )
+
+    result = analytics.get_command_frequency_anomalies()
+
+    assert "No command frequency change data available." in result
+
+
+def test_command_frequency_anomalies_requires_fourteen_days(
+    monkeypatch,
+):
+    start = date(2026, 11, 1)
+    commands = [
+        {
+            "command": "open youtube",
+            "timestamp": (
+                start + timedelta(days=offset)
+            ).isoformat() + "T09:00:00",
+        }
+        for offset in range(7)
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_frequency_anomalies()
+
+    assert "Insufficient history" in result
+    assert "14 calendar days required" in result
+
+
+def test_command_frequency_anomalies_detects_new_command(
+    monkeypatch,
+):
+    start = date(2026, 11, 1)
+    commands = []
+
+    for offset in range(7):
+        commands.append(
+            {
+                "command": "open google",
+                "timestamp": (
+                    start + timedelta(days=offset)
+                ).isoformat() + "T09:00:00",
+            }
+        )
+
+    for offset in range(7, 14):
+        commands.append(
+            {
+                "command": "open youtube",
+                "timestamp": (
+                    start + timedelta(days=offset)
+                ).isoformat() + "T09:00:00",
+            }
+        )
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_frequency_anomalies()
+
+    assert "open youtube" in result
+    assert "New" in result
+
+
+def test_command_frequency_anomalies_detects_increase(
+    monkeypatch,
+):
+    start = date(2026, 11, 1)
+    commands = []
+
+    for offset in range(14):
+        count = 1 if offset < 7 else 2
+
+        commands.extend(
+            [
+                {
+                    "command": "open youtube",
+                    "timestamp": (
+                        start + timedelta(days=offset)
+                    ).isoformat() + "T09:00:00",
+                }
+            ] * count
+        )
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_frequency_anomalies()
+
+    assert "open youtube" in result
+    assert "Increasing" in result
+    assert "+100.00%" in result
+
+
+def test_command_frequency_anomalies_detects_decrease(
+    monkeypatch,
+):
+    start = date(2026, 11, 1)
+    commands = []
+
+    for offset in range(14):
+        count = 2 if offset < 7 else 1
+
+        commands.extend(
+            [
+                {
+                    "command": "open youtube",
+                    "timestamp": (
+                        start + timedelta(days=offset)
+                    ).isoformat() + "T09:00:00",
+                }
+            ] * count
+        )
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_frequency_anomalies()
+
+    assert "open youtube" in result
+    assert "Decreasing" in result
+    assert "-50.00%" in result
+
+
+def test_command_frequency_anomalies_normalizes_command_case(
+    monkeypatch,
+):
+    start = date(2026, 11, 1)
+    commands = []
+
+    for offset in range(14):
+        command = (
+            "Open YouTube"
+            if offset < 7
+            else "open youtube"
+        )
+        count = 1 if offset < 7 else 2
+
+        commands.extend(
+            [
+                {
+                    "command": command,
+                    "timestamp": (
+                        start + timedelta(days=offset)
+                    ).isoformat() + "T09:00:00",
+                }
+            ] * count
+        )
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_frequency_anomalies()
+
+    assert "open youtube: Increasing" in result
+    assert "+100.00%" in result
+    assert "Open YouTube:" not in result
+
+
+def test_command_frequency_anomalies_ignores_invalid_timestamps(
+    monkeypatch,
+):
+    start = date(2026, 11, 1)
+    commands = [
+        {
+            "command": "open youtube",
+            "timestamp": (
+                start + timedelta(days=offset)
+            ).isoformat() + "T09:00:00",
+        }
+        for offset in range(14)
+    ]
+
+    commands.append(
+        {
+            "command": "open google",
+            "timestamp": "not-a-valid-timestamp",
+        }
+    )
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_command_frequency_anomalies()
+
+    assert "open google" not in result
+    assert "Previous Period Commands: 7" in result
+    assert "Recent Period Commands: 7" in result
+    assert "Frequency Changes Detected: 0" in result
+    assert "No unusual command frequency changes detected." in result
+
+
+def test_get_analytics_report_includes_command_frequency_anomalies(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "get_command_frequency_anomalies",
+        lambda: "Command frequency changes test result",
+    )
+
+    result = analytics.get_analytics_report()
+
+    assert "Command Frequency Changes:" in result
+    assert "Command frequency changes test result" in result
