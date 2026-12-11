@@ -2800,3 +2800,134 @@ def test_get_command_activity_calendar_marks_all_tied_busiest_days(
     assert "10:2*" in result
     assert "15:1*" not in result
     assert "Busiest Day Count: 2" in result
+
+
+def test_get_weekly_monthly_activity_comparison_reports_period_totals(
+    monkeypatch,
+):
+    commands = [
+        {"timestamp": "2026-11-23T09:00:00"},
+        {"timestamp": "2026-11-24T09:00:00"},
+        {"timestamp": "2026-11-30T09:00:00"},
+        {"timestamp": "2026-12-01T09:00:00"},
+        {"timestamp": "2026-12-02T09:00:00"},
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_weekly_monthly_activity_comparison()
+
+    assert "Weekly Activity Comparison:" in result
+    assert "Previous Week Commands: 2" in result
+    assert "Latest Week Commands: 3" in result
+    assert "Weekly Percentage Change: 50.00%" in result
+    assert "Weekly Trend: Increasing" in result
+
+    assert "Monthly Activity Comparison:" in result
+    assert "Previous Month Commands: 3" in result
+    assert "Latest Month Commands: 2" in result
+    assert "Monthly Percentage Change: -33.33%" in result
+    assert "Monthly Trend: Decreasing" in result
+
+
+def test_get_weekly_monthly_activity_comparison_handles_empty_history(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": []},
+    )
+
+    result = analytics.get_weekly_monthly_activity_comparison()
+
+    assert "No command activity comparison data available." in result
+
+
+def test_get_weekly_monthly_activity_comparison_requires_two_periods(
+    monkeypatch,
+):
+    commands = [
+        {"timestamp": "2026-12-08T09:00:00"},
+        {"timestamp": "2026-12-09T09:00:00"},
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_weekly_monthly_activity_comparison()
+
+    assert "Insufficient history" in result
+    assert "Weekly comparison requires at least 2 calendar weeks." in result
+    assert "Monthly comparison requires at least 2 calendar months." in result
+
+
+def test_get_weekly_monthly_activity_comparison_handles_zero_baselines(
+    monkeypatch,
+):
+    commands = [
+        {"timestamp": "2026-01-05T09:00:00"},
+        {"timestamp": "2026-03-02T09:00:00"},
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_weekly_monthly_activity_comparison()
+
+    assert "Previous Week Commands: 0" in result
+    assert "Latest Week Commands: 1" in result
+    assert "Weekly Percentage Change: N/A (zero baseline)" in result
+    assert "Weekly Trend: Increasing" in result
+
+    assert "Previous Month Commands: 0" in result
+    assert "Latest Month Commands: 1" in result
+    assert "Monthly Percentage Change: N/A (zero baseline)" in result
+    assert "Monthly Trend: Increasing" in result
+
+
+def test_get_analytics_report_includes_weekly_monthly_comparison(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "get_weekly_monthly_activity_comparison",
+        lambda: "Weekly monthly comparison test result",
+    )
+
+    result = analytics.get_analytics_report()
+
+    assert "Weekly and Monthly Activity Comparison:" in result
+    assert "Weekly monthly comparison test result" in result
+
+
+def test_get_weekly_monthly_activity_comparison_classifies_stable_usage(
+    monkeypatch,
+):
+    commands = [
+        {"timestamp": "2026-10-26T09:00:00"},
+        {"timestamp": "2026-11-02T09:00:00"},
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_weekly_monthly_activity_comparison()
+
+    assert "Weekly Percentage Change: 0.00%" in result
+    assert "Weekly Trend: Stable" in result
+    assert "Monthly Percentage Change: 0.00%" in result
+    assert "Monthly Trend: Stable" in result

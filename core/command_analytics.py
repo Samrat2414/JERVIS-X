@@ -974,6 +974,130 @@ def get_command_activity_calendar():
     )
 
 
+def get_weekly_monthly_activity_comparison():
+    data = _load_data()
+    weekly_counts = Counter()
+    monthly_counts = Counter()
+
+    for item in data["commands"]:
+        if not isinstance(item, dict):
+            continue
+
+        try:
+            timestamp = datetime.fromisoformat(
+                item["timestamp"]
+            )
+        except (ValueError, TypeError, KeyError):
+            continue
+
+        activity_date = timestamp.date()
+        week_start = activity_date - timedelta(
+            days=activity_date.weekday()
+        )
+
+        weekly_counts[week_start] += 1
+        monthly_counts[
+            (activity_date.year, activity_date.month)
+        ] += 1
+
+    if not weekly_counts:
+        return "No command activity comparison data available."
+
+    first_week = min(weekly_counts)
+    latest_week = max(weekly_counts)
+
+    week_totals = []
+    current_week = first_week
+
+    while current_week <= latest_week:
+        week_totals.append(
+            weekly_counts.get(current_week, 0)
+        )
+        current_week += timedelta(days=7)
+
+    first_month = min(monthly_counts)
+    latest_month = max(monthly_counts)
+
+    month_totals = []
+    current_year, current_month = first_month
+
+    while (current_year, current_month) <= latest_month:
+        month_totals.append(
+            monthly_counts.get(
+                (current_year, current_month),
+                0,
+            )
+        )
+
+        if current_month == 12:
+            current_year += 1
+            current_month = 1
+        else:
+            current_month += 1
+
+    def compare_periods(previous, latest):
+        if previous == 0:
+            if latest > 0:
+                return "N/A (zero baseline)", "Increasing"
+
+            return "0.00%", "Stable"
+
+        percentage_change = (
+            (latest - previous) / previous
+        ) * 100
+
+        if percentage_change > 10:
+            classification = "Increasing"
+        elif percentage_change < -10:
+            classification = "Decreasing"
+        else:
+            classification = "Stable"
+
+        return f"{percentage_change:.2f}%", classification
+
+    lines = []
+
+    if len(week_totals) < 2:
+        lines.append(
+            "Weekly comparison: Insufficient history. "
+            "Weekly comparison requires at least 2 calendar weeks."
+        )
+    else:
+        weekly_change, weekly_trend = compare_periods(
+            week_totals[-2],
+            week_totals[-1],
+        )
+
+        lines.extend([
+            "Weekly Activity Comparison:",
+            f"Previous Week Commands: {week_totals[-2]}",
+            f"Latest Week Commands: {week_totals[-1]}",
+            f"Weekly Percentage Change: {weekly_change}",
+            f"Weekly Trend: {weekly_trend}",
+        ])
+
+    if len(month_totals) < 2:
+        lines.append(
+            "Monthly comparison: Insufficient history. "
+            "Monthly comparison requires at least 2 calendar months."
+        )
+    else:
+        monthly_change, monthly_trend = compare_periods(
+            month_totals[-2],
+            month_totals[-1],
+        )
+
+        lines.extend([
+            "Monthly Activity Comparison:",
+            f"Previous Month Commands: {month_totals[-2]}",
+            f"Latest Month Commands: {month_totals[-1]}",
+            f"Monthly Percentage Change: {monthly_change}",
+            f"Monthly Trend: {monthly_trend}",
+        ])
+
+    return "\n".join(lines)
+
+
 def get_command_usage_consistency():
     data = _load_data()
     daily_counts = Counter()
@@ -1799,6 +1923,8 @@ def get_analytics_report():
         f"{get_command_activity_streak_analysis()}\n\n"
         "Command Activity Calendar:\n"
         f"{get_command_activity_calendar()}\n\n"
+        "Weekly and Monthly Activity Comparison:\n"
+        f"{get_weekly_monthly_activity_comparison()}\n\n"
         "Command Usage Consistency:\n"
         f"{get_command_usage_consistency()}\n\n"
         "Command Usage Stability:\n"
