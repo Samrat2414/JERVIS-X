@@ -16650,15 +16650,15 @@ class JervisApp(ctk.CTk):
 
     def _handle_sidebar_shortcut(self, event):
         """Navigate sidebar pages without interrupting editable widgets."""
-        page_name = get_control_shortcut_page(
-            event.keysym,
-            event.state,
-        )
-
-        if page_name is None:
-            return None
-
         try:
+            page_name = get_control_shortcut_page(
+                event.keysym,
+                event.state,
+            )
+
+            if page_name is None:
+                return None
+
             focused_widget = self.focus_get()
 
             if focused_widget is None:

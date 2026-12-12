@@ -255,3 +255,21 @@ def test_sidebar_shortcut_handles_focus_get_tcl_error():
 
     assert JervisApp._handle_sidebar_shortcut(app, event) is None
     app.show_page.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "event",
+    [
+        object(),
+        type("EventWithoutState", (), {"keysym": "1"})(),
+    ],
+)
+def test_sidebar_shortcut_handles_missing_event_attributes(event):
+    from unittest.mock import Mock
+
+    from gui.app import JervisApp
+
+    app = Mock()
+
+    assert JervisApp._handle_sidebar_shortcut(app, event) is None
+    app.show_page.assert_not_called()
