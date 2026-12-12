@@ -187,3 +187,19 @@ def test_get_control_shortcut_page_rejects_extra_modifiers(state):
     from gui.keyboard_shortcuts import get_control_shortcut_page
 
     assert get_control_shortcut_page("1", state) is None
+
+
+def test_prepare_button_for_keyboard_navigation_handles_tcl_error():
+    import tkinter as tk
+    from unittest.mock import Mock
+
+    from gui.keyboard_shortcuts import (
+        prepare_button_for_keyboard_navigation,
+    )
+
+    button = Mock()
+    button._canvas.configure.side_effect = tk.TclError(
+        "widget has been destroyed"
+    )
+
+    assert prepare_button_for_keyboard_navigation(button) is False

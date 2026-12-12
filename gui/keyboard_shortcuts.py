@@ -1,5 +1,7 @@
 """Keyboard shortcut helpers for JERVIS-X GUI."""
 
+import tkinter as tk
+
 SIDEBAR_SHORTCUT_PAGES = (
     "Dashboard",
     "Chat",
@@ -72,7 +74,7 @@ def prepare_button_for_keyboard_navigation(button):
     try:
         canvas.configure(takefocus=1)
         return True
-    except (AttributeError, TypeError):
+    except (AttributeError, TypeError, tk.TclError):
         return False
 
 
