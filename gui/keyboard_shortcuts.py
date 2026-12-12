@@ -57,3 +57,37 @@ def is_editable_widget(widget_class):
         return False
 
     return widget_class in EDITABLE_WIDGET_CLASSES
+
+
+def prepare_button_for_keyboard_navigation(button):
+    """Enable keyboard focus on a CustomTkinter button's internal canvas."""
+    canvas = getattr(button, "_canvas", None)
+
+    if canvas is None:
+        return False
+
+    try:
+        canvas.configure(takefocus=1)
+        return True
+    except (AttributeError, TypeError):
+        return False
+
+
+def activate_button_from_keyboard(button, keysym):
+    """Activate an enabled button using Enter or Space."""
+    if not isinstance(keysym, str):
+        return None
+
+    if keysym not in {"Return", "KP_Enter", "space"}:
+        return None
+
+    if getattr(button, "_state", None) == "disabled":
+        return "break"
+
+    invoke = getattr(button, "invoke", None)
+
+    if not callable(invoke):
+        return None
+
+    invoke()
+    return "break"

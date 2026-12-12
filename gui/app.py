@@ -301,8 +301,10 @@ from voice.speech import listen_once
 from voice.tts import speak
 from voice.wake_word import wait_for_wake_word
 from gui.keyboard_shortcuts import (
+    activate_button_from_keyboard,
     get_control_shortcut_page,
     is_editable_widget,
+    prepare_button_for_keyboard_navigation,
 )
 
 
@@ -516,6 +518,8 @@ class JervisApp(ctk.CTk):
         )
         self.status_label.pack(pady=(0, 25))
 
+        self.sidebar_buttons = []
+
         for page_name in [
             "Dashboard",
             "Chat",
@@ -561,16 +565,28 @@ class JervisApp(ctk.CTk):
             "Notification Center",
             "Settings",
         ]:
-            ctk.CTkButton(
+            button = ctk.CTkButton(
                 self.sidebar,
                 text=page_name,
                 height=42,
                 command=lambda name=page_name: self.show_page(name),
-            ).pack(
+            )
+            button.pack(
                 padx=18,
                 pady=6,
                 fill="x",
             )
+
+            self.sidebar_buttons.append(button)
+
+            if prepare_button_for_keyboard_navigation(button):
+                button._canvas.bind(
+                    "<KeyPress>",
+                    lambda event, target=button: (
+                        self._handle_sidebar_button_key(event, target)
+                    ),
+                    add="+",
+                )
 
         ctk.CTkLabel(
             self.sidebar,
@@ -580,6 +596,10 @@ class JervisApp(ctk.CTk):
             side="bottom",
             pady=20,
         )
+
+    def _handle_sidebar_button_key(self, event, button):
+        """Activate a focused sidebar button with Enter or Space."""
+        return activate_button_from_keyboard(button, event.keysym)
 
     def create_pages(self):
         self.page_container = ctk.CTkFrame(

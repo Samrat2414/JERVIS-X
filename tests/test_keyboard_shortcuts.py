@@ -87,3 +87,76 @@ def test_non_editable_widget_classes_allow_shortcuts(widget_class):
     from gui.keyboard_shortcuts import is_editable_widget
 
     assert is_editable_widget(widget_class) is False
+
+
+def test_prepare_button_for_keyboard_navigation_enables_canvas_focus():
+    from unittest.mock import Mock
+
+    from gui.keyboard_shortcuts import (
+        prepare_button_for_keyboard_navigation,
+    )
+
+    canvas = Mock()
+    button = Mock()
+    button._canvas = canvas
+
+    assert prepare_button_for_keyboard_navigation(button) is True
+    canvas.configure.assert_called_once_with(takefocus=1)
+
+
+def test_prepare_button_for_keyboard_navigation_rejects_missing_canvas():
+    from gui.keyboard_shortcuts import (
+        prepare_button_for_keyboard_navigation,
+    )
+
+    assert prepare_button_for_keyboard_navigation(object()) is False
+
+
+def test_activate_button_from_keyboard_accepts_supported_keys():
+    from unittest.mock import Mock
+
+    from gui.keyboard_shortcuts import activate_button_from_keyboard
+
+    for keysym in ("Return", "KP_Enter", "space"):
+        button = Mock()
+        button._state = "normal"
+
+        assert activate_button_from_keyboard(button, keysym) == "break"
+        button.invoke.assert_called_once()
+
+
+def test_activate_button_from_keyboard_ignores_other_keys():
+    from unittest.mock import Mock
+
+    from gui.keyboard_shortcuts import activate_button_from_keyboard
+
+    button = Mock()
+
+    assert activate_button_from_keyboard(button, "Tab") is None
+    button.invoke.assert_not_called()
+
+
+def test_activate_button_from_keyboard_ignores_disabled_button():
+    from unittest.mock import Mock
+
+    from gui.keyboard_shortcuts import activate_button_from_keyboard
+
+    button = Mock()
+    button._state = "disabled"
+
+    assert activate_button_from_keyboard(button, "Return") == "break"
+    button.invoke.assert_not_called()
+
+
+def test_activate_button_from_keyboard_rejects_invalid_keys():
+    from unittest.mock import Mock
+
+    from gui.keyboard_shortcuts import activate_button_from_keyboard
+
+    button = Mock()
+    button._state = "normal"
+
+    for keysym in (None, [], 123, {}, "Tab", "Escape"):
+        assert activate_button_from_keyboard(button, keysym) is None
+
+    button.invoke.assert_not_called()
