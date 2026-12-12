@@ -634,6 +634,107 @@ def get_weekday_hour_usage_heatmap():
     )
 
 
+def get_weekday_hour_usage_heatmap_data():
+    weekday_order = [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday",
+    ]
+    hours = list(range(24))
+
+    slot_counts = {
+        (weekday, hour): 0
+        for weekday in range(7)
+        for hour in hours
+    }
+
+    data = _load_data()
+    commands = data.get("commands", [])
+
+    if isinstance(commands, list):
+        for item in commands:
+            if not isinstance(item, dict):
+                continue
+
+            try:
+                timestamp = datetime.fromisoformat(
+                    item["timestamp"]
+                )
+            except (ValueError, TypeError, KeyError):
+                continue
+
+            slot_counts[
+                (timestamp.weekday(), timestamp.hour)
+            ] += 1
+
+    total_commands = sum(slot_counts.values())
+    active_slots = sum(
+        count > 0
+        for count in slot_counts.values()
+    )
+
+    highest_count = max(slot_counts.values())
+    lowest_count = min(slot_counts.values())
+
+    slots = []
+    for weekday, weekday_name in enumerate(weekday_order):
+        hourly_data = []
+
+        for hour in hours:
+            count = slot_counts[(weekday, hour)]
+            percentage = (
+                count / total_commands * 100
+                if total_commands
+                else 0.0
+            )
+
+            hourly_data.append({
+                "hour": hour,
+                "count": count,
+                "percentage": round(percentage, 2),
+            })
+
+        slots.append({
+            "weekday": weekday_name,
+            "hours": hourly_data,
+        })
+
+    busiest_slots = []
+    quietest_slots = []
+
+    if total_commands:
+        for (weekday, hour), count in slot_counts.items():
+            slot = {
+                "weekday": weekday_order[weekday],
+                "hour": hour,
+                "count": count,
+            }
+
+            if count == highest_count:
+                busiest_slots.append(slot)
+
+            if count == lowest_count:
+                quietest_slots.append(slot)
+
+    return {
+        "weekdays": weekday_order,
+        "hours": hours,
+        "total_commands": total_commands,
+        "active_slots": active_slots,
+        "activity_score": round(
+            active_slots / 168 * 100,
+            2,
+        ),
+        "slots": slots,
+        "busiest_slots": busiest_slots,
+        "quietest_slots": quietest_slots,
+    }
+
+
 def get_weekday_weekend_usage_comparison():
     data = _load_data()
     commands = data.get("commands", [])

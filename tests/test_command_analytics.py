@@ -2345,6 +2345,148 @@ def test_get_weekday_hour_usage_heatmap_uses_recorded_timezone(
     assert "Busiest Slot(s): Monday 00:00 (1 commands)" in result
 
 
+
+def test_get_weekday_hour_usage_heatmap_data_returns_structured_slots(
+    monkeypatch,
+):
+    commands = [
+        {"timestamp": "2026-12-07T09:00:00"},
+        {"timestamp": "2026-12-07T09:30:00"},
+        {"timestamp": "2026-12-08T14:00:00"},
+    ]
+
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_weekday_hour_usage_heatmap_data()
+
+    assert result["total_commands"] == 3
+    assert result["active_slots"] == 2
+    assert result["slots"][0]["weekday"] == "Monday"
+    assert result["slots"][0]["hours"][9] == {
+        "hour": 9,
+        "count": 2,
+        "percentage": 66.67,
+    }
+    assert result["slots"][1]["hours"][14] == {
+        "hour": 14,
+        "count": 1,
+        "percentage": 33.33,
+    }
+
+
+def test_get_weekday_hour_usage_heatmap_data_includes_all_168_slots(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"timestamp": "2026-12-07T09:00:00"},
+            ]
+        },
+    )
+
+    result = analytics.get_weekday_hour_usage_heatmap_data()
+
+    assert len(result["weekdays"]) == 7
+    assert result["hours"] == list(range(24))
+    assert len(result["slots"]) == 7
+    assert sum(len(day["hours"]) for day in result["slots"]) == 168
+    assert result["activity_score"] == 0.6
+
+
+def test_get_weekday_hour_usage_heatmap_data_identifies_busiest_and_quietest(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"timestamp": "2026-12-07T09:00:00"},
+                {"timestamp": "2026-12-07T09:15:00"},
+                {"timestamp": "2026-12-08T10:00:00"},
+            ]
+        },
+    )
+
+    result = analytics.get_weekday_hour_usage_heatmap_data()
+
+    assert result["busiest_slots"] == [
+        {
+            "weekday": "Monday",
+            "hour": 9,
+            "count": 2,
+        }
+    ]
+    assert result["quietest_slots"]
+    assert all(
+        slot["count"] == 0
+        for slot in result["quietest_slots"]
+    )
+
+
+def test_get_weekday_hour_usage_heatmap_data_uses_recorded_timezone(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {
+            "commands": [
+                {"timestamp": "2026-12-07T00:30:00+05:30"},
+            ]
+        },
+    )
+
+    result = analytics.get_weekday_hour_usage_heatmap_data()
+
+    assert result["slots"][0]["hours"][0]["count"] == 1
+    assert result["slots"][0]["hours"][0]["percentage"] == 100.0
+    assert result["busiest_slots"][0]["hour"] == 0
+
+
+@pytest.mark.parametrize(
+    "commands",
+    [
+        [],
+        [
+            {"timestamp": "invalid"},
+            {"timestamp": None},
+            {},
+            None,
+            "invalid record",
+        ],
+        None,
+        "invalid commands",
+    ],
+)
+def test_get_weekday_hour_usage_heatmap_data_handles_empty_or_invalid_history(
+    monkeypatch,
+    commands,
+):
+    monkeypatch.setattr(
+        analytics,
+        "_load_data",
+        lambda: {"commands": commands},
+    )
+
+    result = analytics.get_weekday_hour_usage_heatmap_data()
+
+    assert result["total_commands"] == 0
+    assert result["active_slots"] == 0
+    assert result["activity_score"] == 0.0
+    assert len(result["slots"]) == 7
+    assert sum(len(day["hours"]) for day in result["slots"]) == 168
+    assert result["busiest_slots"] == []
+    assert result["quietest_slots"] == []
+
+
 def test_get_analytics_report_includes_weekday_hour_usage_heatmap(
     monkeypatch,
 ):
