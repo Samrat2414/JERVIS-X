@@ -240,3 +240,18 @@ def test_sidebar_shortcut_handles_widget_class_tcl_error():
 
     assert JervisApp._handle_sidebar_shortcut(app, event) is None
     app.show_page.assert_not_called()
+
+
+def test_sidebar_shortcut_handles_focus_get_tcl_error():
+    import tkinter as tk
+    from unittest.mock import Mock
+
+    from gui.app import JervisApp
+
+    app = Mock()
+    app.focus_get.side_effect = tk.TclError("application has been destroyed")
+
+    event = Mock(keysym="1", state=0x4)
+
+    assert JervisApp._handle_sidebar_shortcut(app, event) is None
+    app.show_page.assert_not_called()
