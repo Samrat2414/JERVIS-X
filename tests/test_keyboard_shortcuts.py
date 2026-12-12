@@ -203,3 +203,18 @@ def test_prepare_button_for_keyboard_navigation_handles_tcl_error():
     )
 
     assert prepare_button_for_keyboard_navigation(button) is False
+
+
+def test_activate_button_from_keyboard_propagates_callback_error():
+    from unittest.mock import Mock
+
+    from gui.keyboard_shortcuts import activate_button_from_keyboard
+
+    button = Mock()
+    button._state = "normal"
+    button.invoke.side_effect = RuntimeError("callback failed")
+
+    with pytest.raises(RuntimeError, match="callback failed"):
+        activate_button_from_keyboard(button, "Return")
+
+    button.invoke.assert_called_once()
