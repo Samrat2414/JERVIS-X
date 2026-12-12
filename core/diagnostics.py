@@ -31,6 +31,30 @@ DEPENDENCIES = [
 ]
 
 
+def get_runtime_info():
+    """Return application runtime and PyInstaller bundle information."""
+
+    is_frozen = getattr(sys, "frozen", False)
+    bundle_path = getattr(sys, "_MEIPASS", None)
+
+    if bundle_path:
+        bundle_path = Path(bundle_path).resolve()
+        bundle_exists = bundle_path.is_dir()
+        bundle_path = str(bundle_path)
+    else:
+        bundle_exists = False
+
+    return {
+        "application_mode": "Frozen EXE" if is_frozen else "Source",
+        "python_version": sys.version.split()[0],
+        "executable_path": str(Path(sys.executable).resolve()),
+        "application_root": str(PROJECT_ROOT.resolve()),
+        "platform": sys.platform,
+        "bundle_resource_path": bundle_path,
+        "bundle_resource_exists": bundle_exists,
+    }
+
+
 def check_required_files():
     if getattr(sys, "frozen", False):
         return []
@@ -175,6 +199,7 @@ def run_diagnostics():
         "internet": internet,
         "data_writable": data_writable,
         "security_bootstrap": security_bootstrap,
+        "runtime": get_runtime_info(),
     }
 
 

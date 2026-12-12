@@ -169,3 +169,127 @@ def test_security_bootstrap_rejects_invalid_verifier_result(monkeypatch):
         "failed_index": None,
         "reason": "Security audit integrity check returned an invalid result.",
     }
+
+
+def test_runtime_info_reports_source_environment(monkeypatch):
+    monkeypatch.setattr(
+        diagnostics.sys,
+        "frozen",
+        False,
+        raising=False,
+    )
+    monkeypatch.delattr(
+        diagnostics.sys,
+        "_MEIPASS",
+        raising=False,
+    )
+
+    result = diagnostics.get_runtime_info()
+
+    assert result["application_mode"] == "Source"
+    assert result["python_version"] == diagnostics.sys.version.split()[0]
+    assert result["executable_path"] == str(
+        diagnostics.Path(diagnostics.sys.executable).resolve()
+    )
+    assert result["application_root"] == str(
+        diagnostics.PROJECT_ROOT.resolve()
+    )
+    assert result["platform"] == diagnostics.sys.platform
+    assert result["bundle_resource_path"] is None
+    assert result["bundle_resource_exists"] is False
+
+
+def test_runtime_info_reports_frozen_environment(monkeypatch, tmp_path):
+    bundle_path = tmp_path / "bundle"
+    bundle_path.mkdir()
+
+    monkeypatch.setattr(
+        diagnostics.sys,
+        "frozen",
+        True,
+        raising=False,
+    )
+    monkeypatch.setattr(
+        diagnostics.sys,
+        "_MEIPASS",
+        str(bundle_path),
+        raising=False,
+    )
+
+    result = diagnostics.get_runtime_info()
+
+    assert result["application_mode"] == "Frozen EXE"
+    assert result["bundle_resource_path"] == str(
+        bundle_path.resolve()
+    )
+    assert result["bundle_resource_exists"] is True
+
+
+def test_runtime_info_handles_missing_bundle_path(monkeypatch):
+    monkeypatch.setattr(
+        diagnostics.sys,
+        "frozen",
+        True,
+        raising=False,
+    )
+    monkeypatch.delattr(
+        diagnostics.sys,
+        "_MEIPASS",
+        raising=False,
+    )
+
+    result = diagnostics.get_runtime_info()
+
+    assert result["application_mode"] == "Frozen EXE"
+    assert result["bundle_resource_path"] is None
+    assert result["bundle_resource_exists"] is False
+
+
+def test_run_diagnostics_includes_runtime_info(monkeypatch):
+    monkeypatch.setattr(
+        diagnostics,
+        "check_required_files",
+        lambda: [],
+    )
+    monkeypatch.setattr(
+        diagnostics,
+        "check_required_folders",
+        lambda: [],
+    )
+    monkeypatch.setattr(
+        diagnostics,
+        "check_dependencies",
+        lambda: [],
+    )
+    monkeypatch.setattr(
+        diagnostics,
+        "check_internet",
+        lambda: True,
+    )
+    monkeypatch.setattr(
+        diagnostics,
+        "check_data_folder",
+        lambda: True,
+    )
+    monkeypatch.setattr(
+        diagnostics,
+        "check_security_bootstrap",
+        lambda: {
+            "healthy": True,
+            "event_count": 0,
+            "failed_index": None,
+            "reason": "Healthy",
+        },
+    )
+    monkeypatch.setattr(
+        diagnostics,
+        "get_runtime_info",
+        lambda: {"application_mode": "Source"},
+    )
+
+    result = diagnostics.run_diagnostics()
+
+    assert result["runtime"] == {
+        "application_mode": "Source",
+    }
+    assert result["total"] == 6
