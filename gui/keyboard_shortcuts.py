@@ -86,7 +86,12 @@ def activate_button_from_keyboard(button, keysym):
     if keysym not in {"Return", "KP_Enter", "space"}:
         return None
 
-    if getattr(button, "_state", None) == "disabled":
+    try:
+        state = getattr(button, "_state", None)
+    except (AttributeError, tk.TclError):
+        return None
+
+    if state == "disabled":
         return "break"
 
     invoke = getattr(button, "invoke", None)
