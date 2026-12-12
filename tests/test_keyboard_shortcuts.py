@@ -218,3 +218,25 @@ def test_activate_button_from_keyboard_propagates_callback_error():
         activate_button_from_keyboard(button, "Return")
 
     button.invoke.assert_called_once()
+
+
+def test_sidebar_shortcut_handles_widget_class_tcl_error():
+    import tkinter as tk
+    from unittest.mock import Mock
+
+    from gui.app import JervisApp
+
+    app = Mock()
+    app.pages = {"Dashboard": Mock()}
+    app.focus_get.return_value = Mock(
+        winfo_toplevel=Mock(return_value=app),
+        winfo_class=Mock(
+            side_effect=tk.TclError("widget has been destroyed")
+        ),
+    )
+    app.grab_current.return_value = None
+
+    event = Mock(keysym="1", state=0x4)
+
+    assert JervisApp._handle_sidebar_shortcut(app, event) is None
+    app.show_page.assert_not_called()
