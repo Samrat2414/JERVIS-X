@@ -300,6 +300,10 @@ from core.file_manager import (
 from voice.speech import listen_once
 from voice.tts import speak
 from voice.wake_word import wait_for_wake_word
+from gui.keyboard_shortcuts import (
+    get_control_shortcut_page,
+    is_editable_widget,
+)
 
 
 ctk.set_appearance_mode("dark")
@@ -333,6 +337,7 @@ class JervisApp(ctk.CTk):
 
         self.create_sidebar()
         self.create_pages()
+        self._bind_keyboard_shortcuts()
 
         start_page = (
             "Dashboard"
@@ -16614,6 +16619,48 @@ class JervisApp(ctk.CTk):
             text=message,
             font=("Arial", 16),
         ).pack()
+
+    def _bind_keyboard_shortcuts(self):
+        """Bind Ctrl+1 through Ctrl+9 for sidebar navigation."""
+        self.bind_all(
+            "<Control-KeyPress>",
+            self._handle_sidebar_shortcut,
+            add="+",
+        )
+
+    def _handle_sidebar_shortcut(self, event):
+        """Navigate sidebar pages without interrupting editable widgets."""
+        page_name = get_control_shortcut_page(
+            event.keysym,
+            event.state,
+        )
+
+        if page_name is None:
+            return None
+
+        try:
+            focused_widget = self.focus_get()
+
+            if focused_widget is None:
+                return None
+
+            if focused_widget.winfo_toplevel() is not self:
+                return None
+
+            if is_editable_widget(focused_widget.winfo_class()):
+                return None
+
+            if self.grab_current() is not None:
+                return None
+
+            if page_name not in self.pages:
+                return None
+
+            self.show_page(page_name)
+            return "break"
+
+        except (TclError, AttributeError):
+            return None
 
     def show_page(self, page_name):
         for page in self.pages.values():
