@@ -160,3 +160,19 @@ def test_activate_button_from_keyboard_rejects_invalid_keys():
         assert activate_button_from_keyboard(button, keysym) is None
 
     button.invoke.assert_not_called()
+
+
+
+def test_prepare_button_for_keyboard_navigation_handles_configure_error():
+    from unittest.mock import Mock
+
+    from gui.keyboard_shortcuts import (
+        prepare_button_for_keyboard_navigation,
+    )
+
+    button = Mock()
+    button._canvas.configure.side_effect = TypeError(
+        "unsupported option"
+    )
+
+    assert prepare_button_for_keyboard_navigation(button) is False
