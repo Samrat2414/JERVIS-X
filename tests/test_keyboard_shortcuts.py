@@ -176,3 +176,14 @@ def test_prepare_button_for_keyboard_navigation_handles_configure_error():
     )
 
     assert prepare_button_for_keyboard_navigation(button) is False
+
+
+
+@pytest.mark.parametrize(
+    "state",
+    [0x5, 0xC],
+)
+def test_get_control_shortcut_page_rejects_extra_modifiers(state):
+    from gui.keyboard_shortcuts import get_control_shortcut_page
+
+    assert get_control_shortcut_page("1", state) is None

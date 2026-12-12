@@ -29,7 +29,10 @@ def get_control_shortcut_page(keysym, state):
     if not isinstance(state, int) or isinstance(state, bool):
         return None
 
-    if not state & 0x4:
+    if state & 0x4 != 0x4:
+        return None
+
+    if state & ~0x4:
         return None
 
     return get_shortcut_page(keysym)
