@@ -288,3 +288,18 @@ def test_activate_button_from_keyboard_handles_state_tcl_error():
     button = BrokenButton()
 
     assert activate_button_from_keyboard(button, "Return") is None
+
+
+def test_activate_button_from_keyboard_handles_invoke_attribute_tcl_error():
+    import tkinter as tk
+
+    from gui.keyboard_shortcuts import activate_button_from_keyboard
+
+    class BrokenButton:
+        _state = "normal"
+
+        @property
+        def invoke(self):
+            raise tk.TclError("widget has been destroyed")
+
+    assert activate_button_from_keyboard(BrokenButton(), "Return") is None

@@ -94,7 +94,10 @@ def activate_button_from_keyboard(button, keysym):
     if state == "disabled":
         return "break"
 
-    invoke = getattr(button, "invoke", None)
+    try:
+        invoke = getattr(button, "invoke", None)
+    except (AttributeError, tk.TclError):
+        return None
 
     if not callable(invoke):
         return None
