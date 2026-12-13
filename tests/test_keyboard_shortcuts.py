@@ -303,3 +303,19 @@ def test_activate_button_from_keyboard_handles_invoke_attribute_tcl_error():
             raise tk.TclError("widget has been destroyed")
 
     assert activate_button_from_keyboard(BrokenButton(), "Return") is None
+
+
+def test_activate_button_from_keyboard_propagates_callback_tcl_error():
+    import tkinter as tk
+    from unittest.mock import Mock
+
+    from gui.keyboard_shortcuts import activate_button_from_keyboard
+
+    button = Mock()
+    button._state = "normal"
+    button.invoke.side_effect = tk.TclError("callback failed")
+
+    with pytest.raises(tk.TclError, match="callback failed"):
+        activate_button_from_keyboard(button, "Return")
+
+    button.invoke.assert_called_once()
