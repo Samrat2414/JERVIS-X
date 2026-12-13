@@ -399,11 +399,176 @@ def main():
 
     if len(sys.argv) > 1:
         if not sys.argv[1].startswith("-"):
-            from core.brain import process_command
+            import re
 
             command = " ".join(sys.argv[1:]).strip()
-            print(process_command(command))
-            return
+            normalized_command = " ".join(command.casefold().split())
+
+            sensitive_cli_commands = (
+                "generate password",
+                "execute decision action",
+                "confirm decision action",
+                "show clipboard",
+                "read clipboard",
+                "what is in my clipboard",
+                "what's in my clipboard",
+            )
+
+            if any(
+                normalized_command == item
+                or normalized_command.startswith(item + " ")
+                for item in sensitive_cli_commands
+            ):
+                print(
+                    "This sensitive operation is available "
+                    "only through the JERVIS-X GUI."
+                )
+                return 2
+
+            allowed_cli_commands = {
+                "career intelligence",
+                "best career action",
+                "career recommendations",
+                "job readiness",
+                "job intelligence",
+                "career report",
+                "job readiness report",
+                "career intelligence report",
+                "job intelligence report",
+                "career readiness",
+                "job readiness score",
+                "career readiness score",
+                "career score",
+                "best next career action",
+                "what should i do to become job ready",
+            }
+
+            is_allowed_command = normalized_command in allowed_cli_commands
+            target_role_match = None
+
+            if not is_allowed_command:
+                target_role_match = re.fullmatch(
+                    r"set\s+target\s+role\s+([a-z0-9][a-z0-9 .+#/&()_-]{0,79})",
+                    command,
+                    flags=re.IGNORECASE,
+                )
+
+                readiness_match = re.fullmatch(
+                    r"set (project|resume|application) readiness "
+                    r"(100(?:\.0+)?|[0-9]{1,2}(?:\.[0-9]+)?)",
+                    normalized_command,
+                )
+
+                if target_role_match:
+                    is_allowed_command = True
+                elif readiness_match:
+                    score = float(readiness_match.group(2))
+                    is_allowed_command = 0 <= score <= 100
+
+            if not is_allowed_command:
+                print("Command is not available through the CLI.")
+                return 2
+
+            from core.career_intelligence import (
+                get_best_career_action,
+                get_career_intelligence,
+                get_career_intelligence_report,
+                get_career_recommendations,
+                set_application_readiness,
+                set_project_readiness,
+                set_resume_readiness,
+                set_target_role,
+            )
+
+            if target_role_match:
+                role = target_role_match.group(1).strip()
+                result = set_target_role(role)
+                print(result.get("message", "Target role update finished."))
+                return
+
+            if normalized_command.startswith("set project readiness "):
+                value = float(normalized_command.rsplit(" ", 1)[1])
+                result = set_project_readiness(value)
+                print(result.get("message", "Project readiness update finished."))
+                return
+
+            if normalized_command.startswith("set resume readiness "):
+                value = float(normalized_command.rsplit(" ", 1)[1])
+                result = set_resume_readiness(value)
+                print(result.get("message", "Resume readiness update finished."))
+                return
+
+            if normalized_command.startswith("set application readiness "):
+                value = float(normalized_command.rsplit(" ", 1)[1])
+                result = set_application_readiness(value)
+                print(result.get("message", "Application readiness update finished."))
+                return
+
+            if normalized_command in {
+                "career intelligence",
+                "job intelligence",
+                "career intelligence report",
+                "job intelligence report",
+                "career report",
+                "job readiness report",
+            }:
+                print(get_career_intelligence_report())
+                return
+
+            if normalized_command in {
+                "job readiness",
+                "job readiness score",
+                "career readiness",
+                "career readiness score",
+                "career score",
+            }:
+                result = get_career_intelligence()
+                print(
+                    "JERVIS CAREER & JOB READINESS\n\n"
+                    f"Job Readiness Score: {result['score']}/100\n"
+                    f"Career Status: {result['status']}\n"
+                    f"Target Role: {result['target_role']}\n"
+                    f"Skill Readiness: {result['skill_readiness']}%\n"
+                    f"Project Readiness: {result['project_readiness']}%\n"
+                    f"Resume Readiness: {result['resume_readiness']}%\n"
+                    f"Application Readiness: {result['application_readiness']}%"
+                )
+                return
+
+            if normalized_command in {
+                "best career action",
+                "best next career action",
+                "what should i do to become job ready",
+            }:
+                action = get_best_career_action()
+                if not action:
+                    print("No career action is currently available.")
+                    return
+
+                print(
+                    "JERVIS BEST NEXT CAREER ACTION\n\n"
+                    f"Action: {action.get('action', 'Unknown')}\n"
+                    f"Priority: {action.get('priority', 'Unknown')}\n"
+                    f"Reason: {action.get('reason', 'No reason available.')}"
+                )
+                return
+
+            if normalized_command == "career recommendations":
+                recommendations = get_career_recommendations()
+                if not recommendations:
+                    recommendations = [
+                        "No additional career recommendation is currently available."
+                    ]
+
+                print(
+                    "JERVIS CAREER RECOMMENDATIONS\n\n"
+                    + "\n".join(f"- {item}" for item in recommendations)
+                    + "\n\nSafety: Career Intelligence provides planning recommendations only."
+                )
+                return
+
+            print("Command is not available through the CLI.")
+            return 2
 
         print(f"Unknown option: {sys.argv[1]}\n")
         print(CLI_HELP)

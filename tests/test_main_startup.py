@@ -1402,3 +1402,163 @@ def test_security_decision_critical(monkeypatch):
     )
     assert result["requires_manual_review"] is True
     assert result["automation_allowed"] is False
+
+
+def test_main_does_not_print_generated_password_from_cli(
+    monkeypatch,
+    capsys,
+):
+    import sys
+    import types
+
+    import main
+
+    calls = []
+
+    fake_brain = types.ModuleType("core.brain")
+    fake_brain.process_command = lambda command: (
+        calls.append(command) or "Generated password: SECRET123"
+    )
+
+    monkeypatch.setitem(sys.modules, "core.brain", fake_brain)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["main.py", "generate", "password"],
+    )
+
+    result = main.main()
+    output = capsys.readouterr().out
+
+    assert result == 2
+    assert calls == []
+    assert "SECRET123" not in output
+    assert "sensitive operation" in output
+
+
+def test_main_blocks_sensitive_and_unknown_commands_from_cli(
+    monkeypatch,
+    capsys,
+):
+    import sys
+    import types
+
+    import main
+
+    calls = []
+    fake_brain = types.ModuleType("core.brain")
+    fake_brain.process_command = lambda command: (
+        calls.append(command) or "Unexpected sensitive output"
+    )
+    monkeypatch.setitem(sys.modules, "core.brain", fake_brain)
+
+    blocked_commands = (
+        ("execute", "decision", "action"),
+        ("confirm", "decision", "action", "token123"),
+        ("show", "clipboard"),
+        ("read", "clipboard"),
+        ("what", "is", "in", "my", "clipboard"),
+        ("what's", "in", "my", "clipboard"),
+        ("unknown", "sensitive", "command"),
+    )
+
+    for parts in blocked_commands:
+        monkeypatch.setattr(sys, "argv", ["main.py", *parts])
+
+        result = main.main()
+        output = capsys.readouterr().out
+
+        assert result == 2
+        assert "Unexpected sensitive output" not in output
+
+    assert calls == []
+
+
+def test_main_dispatches_career_cli_without_process_command(
+    monkeypatch,
+    capsys,
+):
+    import sys
+    import types
+
+    import main
+
+    calls = []
+
+    fake_career = types.ModuleType("core.career_intelligence")
+    fake_career.get_best_career_action = lambda: None
+    fake_career.get_career_intelligence = lambda: {}
+    fake_career.get_career_intelligence_report = (
+        lambda: "SAFE CAREER REPORT"
+    )
+    fake_career.get_career_recommendations = lambda: []
+    fake_career.set_application_readiness = lambda value: {}
+    fake_career.set_project_readiness = lambda value: {}
+    fake_career.set_resume_readiness = lambda value: {}
+    fake_career.set_target_role = lambda role: {}
+
+    fake_brain = types.ModuleType("core.brain")
+    fake_brain.process_command = lambda command: (
+        calls.append(command) or "UNEXPECTED OUTPUT"
+    )
+
+    monkeypatch.setitem(
+        sys.modules,
+        "core.career_intelligence",
+        fake_career,
+    )
+    monkeypatch.setitem(sys.modules, "core.brain", fake_brain)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["main.py", "career", "intelligence"],
+    )
+
+    result = main.main()
+    output = capsys.readouterr().out
+
+    assert result is None
+    assert output.strip() == "SAFE CAREER REPORT"
+    assert calls == []
+
+
+def test_main_parses_target_role_case_and_extra_spaces(
+    monkeypatch,
+    capsys,
+):
+    import sys
+    import types
+
+    import main
+
+    received_roles = []
+
+    fake_career = types.ModuleType("core.career_intelligence")
+    fake_career.get_best_career_action = lambda: None
+    fake_career.get_career_intelligence = lambda: {}
+    fake_career.get_career_intelligence_report = lambda: ""
+    fake_career.get_career_recommendations = lambda: []
+    fake_career.set_application_readiness = lambda value: {}
+    fake_career.set_project_readiness = lambda value: {}
+    fake_career.set_resume_readiness = lambda value: {}
+    fake_career.set_target_role = lambda role: (
+        received_roles.append(role) or {"message": "Target role updated."}
+    )
+
+    monkeypatch.setitem(
+        sys.modules,
+        "core.career_intelligence",
+        fake_career,
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["main.py", "SET", "  TARGET", "ROLE", "  Embedded Engineer"],
+    )
+
+    result = main.main()
+    output = capsys.readouterr().out
+
+    assert result is None
+    assert received_roles == ["Embedded Engineer"]
+    assert "Target role updated." in output

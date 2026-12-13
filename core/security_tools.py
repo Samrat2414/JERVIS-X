@@ -135,7 +135,3 @@ def generate_password_text(length=16):
         f"Generated password: {result['password']}\n"
         f"Strength: {result['strength']}"
     )
-
-
-if __name__ == "__main__":
-    print(generate_password_text(16))

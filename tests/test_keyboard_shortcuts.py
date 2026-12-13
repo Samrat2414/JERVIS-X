@@ -319,3 +319,18 @@ def test_activate_button_from_keyboard_propagates_callback_tcl_error():
         activate_button_from_keyboard(button, "Return")
 
     button.invoke.assert_called_once()
+
+
+def test_prepare_button_for_keyboard_navigation_handles_canvas_attribute_tcl_error():
+    import tkinter as tk
+
+    from gui.keyboard_shortcuts import (
+        prepare_button_for_keyboard_navigation,
+    )
+
+    class BrokenButton:
+        @property
+        def _canvas(self):
+            raise tk.TclError("widget has been destroyed")
+
+    assert prepare_button_for_keyboard_navigation(BrokenButton()) is False

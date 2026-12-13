@@ -66,7 +66,10 @@ def is_editable_widget(widget_class):
 
 def prepare_button_for_keyboard_navigation(button):
     """Enable keyboard focus on a CustomTkinter button's internal canvas."""
-    canvas = getattr(button, "_canvas", None)
+    try:
+        canvas = getattr(button, "_canvas", None)
+    except (AttributeError, tk.TclError):
+        return False
 
     if canvas is None:
         return False
