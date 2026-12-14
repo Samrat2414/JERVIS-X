@@ -189,6 +189,13 @@ def test_get_control_shortcut_page_rejects_extra_modifiers(state):
     assert get_control_shortcut_page("1", state) is None
 
 
+@pytest.mark.parametrize("state", [True, False])
+def test_get_control_shortcut_page_rejects_boolean_state(state):
+    from gui.keyboard_shortcuts import get_control_shortcut_page
+
+    assert get_control_shortcut_page("1", state) is None
+
+
 def test_prepare_button_for_keyboard_navigation_handles_tcl_error():
     import tkinter as tk
     from unittest.mock import Mock
