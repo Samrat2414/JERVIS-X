@@ -3429,6 +3429,10 @@ def process_command(command):
     # Smarter natural-language intent detection
     intent, intent_value = detect_intent(original_command)
 
+    if intent == "time":
+        current_time = datetime.now().strftime("%I:%M %p")
+        return f"The current time is {current_time}."
+
     if intent == "open_youtube":
         return open_website("youtube")
 

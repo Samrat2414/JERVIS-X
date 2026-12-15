@@ -1469,3 +1469,19 @@ def test_process_command_rejects_empty_input():
 
     assert isinstance(result, str)
     assert result
+
+
+def test_time_intent_returns_current_time(monkeypatch):
+    from datetime import datetime
+
+    class FakeDateTime:
+        @classmethod
+        def now(cls):
+            return datetime(2026, 12, 15, 18, 45)
+
+    monkeypatch.setattr(brain, "datetime", FakeDateTime)
+
+    result = brain.process_command("What time is it?")
+
+    assert result == "The current time is 06:45 PM."
+
