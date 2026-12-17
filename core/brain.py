@@ -2,6 +2,7 @@ from datetime import datetime
 import re
 from core.version import VERSION_TEXT
 from core.settings import export_settings, import_settings
+from core import job_application_handlers
 
 from core.diagnostics import get_diagnostics_report
 from core.resource_optimizer import (
@@ -4429,7 +4430,7 @@ def process_command(command):
         "application commands",
         "job tracker help",
     ]:
-        return get_job_application_commands()
+        return job_application_handlers.handle_get_job_application_commands(original_command)
 
     if command in [
         "job application intelligence",
@@ -4437,7 +4438,7 @@ def process_command(command):
         "application intelligence",
         "application tracker",
     ]:
-        return get_job_application_report()
+        return job_application_handlers.handle_get_job_application_report(original_command)
 
     if command.startswith("add job application "):
         details = original_command[len("add job application "):].strip()
@@ -4449,32 +4450,13 @@ def process_command(command):
         return add_job_application(company, role)
 
     if command.startswith("search applications "):
-        query = original_command[
-            len("search applications "):
-        ].strip()
-
-        return search_job_applications(query)
+        return job_application_handlers.handle_search_job_applications(original_command)
 
     if command.startswith("filter applications "):
-        details = original_command[
-            len("filter applications "):
-        ].strip()
-
-        if "|" not in details:
-            return "Use: filter applications Status | Applied"
-
-        field, value = [
-            part.strip() for part in details.split("|", 1)
-        ]
-
-        return filter_job_applications(field, value)
+        return job_application_handlers.handle_filter_job_applications(original_command)
 
     if command.startswith("sort applications by "):
-        sort_by = original_command[
-            len("sort applications by "):
-        ].strip()
-
-        return sort_job_applications(sort_by)
+        return job_application_handlers.handle_sort_job_applications(original_command)
 
     if command in [
         "export job applications",
