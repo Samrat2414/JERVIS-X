@@ -76,6 +76,21 @@ def _history_anchor():
     )
 
 
+def test_timestamp_helpers_reject_invalid_events_and_skip_them():
+    valid_event = _event("confirmation_failed", RECENT_START + 100)
+
+    assert trend._safe_timestamp(None) is None
+    assert trend._safe_timestamp("invalid") is None
+
+    selected = trend._events_in_window(
+        [None, "invalid", {}, valid_event],
+        RECENT_START,
+        NOW,
+    )
+
+    assert selected == [valid_event]
+
+
 def test_empty_history_is_insufficient(monkeypatch):
     _install_audit(monkeypatch, [])
 
@@ -85,6 +100,10 @@ def test_empty_history_is_insufficient(monkeypatch):
 
     assert result["trend_score"] == 0
     assert result["trend_classification"] == "insufficient_data"
+    assert any(
+        "Collect more retained confirmation audit history" in item
+        for item in result["recommendations"]
+    )
     assert result["sufficient_history"] is False
     assert result["history_truncated"] is False
     assert result["human_review_required"] is False
@@ -455,6 +474,39 @@ def test_success_delta_reduces_trend_score(monkeypatch):
     assert result["success_delta"] == 3
     assert result["trend_score"] == -6
     assert result["trend_classification"] == "stable"
+
+
+def test_expiry_delta_increases_trend_score_and_indicator(monkeypatch):
+    events = [
+        _history_anchor(),
+        _event(
+            "confirmation_expired",
+            RECENT_START + 100,
+        ),
+        _event(
+            "confirmation_expired",
+            RECENT_START + 200,
+        ),
+        _event(
+            "confirmation_expired",
+            RECENT_START + 300,
+        ),
+    ]
+
+    _install_audit(monkeypatch, events)
+
+    result = trend.get_confirmation_threat_trend_intelligence(
+        now=NOW
+    )
+
+    assert result["expiry_delta"] == 3
+    assert result["trend_score"] == 15
+    assert result["trend_classification"] == "worsening"
+    assert any(
+        "Expired confirmations increased by 3 event(s)."
+        in indicator
+        for indicator in result["indicators"]
+    )
 
 
 def test_session_and_fingerprint_counts(monkeypatch):

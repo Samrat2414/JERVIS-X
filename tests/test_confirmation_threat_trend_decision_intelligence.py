@@ -45,6 +45,14 @@ def _assert_safety_contract(result):
     assert result["read_only"] is True
 
 
+def test_safe_number_rejects_boolean_and_invalid_values():
+    assert decision._safe_number(True, default=7) == 7
+    assert decision._safe_number(False, default=9) == 9
+    assert decision._safe_number("invalid", default=5) == 5
+    assert decision._safe_number(None, default=3) == 3
+    assert decision._safe_number(12.5) == 12.5
+
+
 def test_integrity_failure_requires_critical_manual_review(
     monkeypatch,
 ):
