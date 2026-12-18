@@ -3,15 +3,35 @@ $ErrorActionPreference = "Stop"
 $projectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $projectRoot
 
+$venvPython = Join-Path $projectRoot ".venv\Scripts\python.exe"
+
+if (Test-Path -LiteralPath $venvPython -PathType Leaf) {
+    $pythonExe = $venvPython
+    Write-Host "Using project virtual environment."
+}
+else {
+    $pythonCommand = Get-Command python -ErrorAction SilentlyContinue
+
+    if (-not $pythonCommand) {
+        throw "Python was not found in the project virtual environment or PATH."
+    }
+
+    $pythonExe = $pythonCommand.Source
+    Write-Host "Using Python from PATH."
+}
+
+Write-Host "Using project Python:"
+& $pythonExe --version
+
 Write-Host "Installing build dependencies..."
-python -m pip install -r requirements-build.txt
+& $pythonExe -m pip install -r requirements-build.txt
 
 if ($LASTEXITCODE -ne 0) {
     throw "Build dependency installation failed with exit code $LASTEXITCODE."
 }
 
 Write-Host "Building JERVIS-X.exe..."
-python -m PyInstaller `
+& $pythonExe -m PyInstaller `
     --clean `
     --noconfirm `
     --name JERVIS-X `
