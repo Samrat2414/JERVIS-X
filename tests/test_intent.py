@@ -670,3 +670,11 @@ def test_detect_intents_preserves_comma_then_inside_search_query():
     assert detect_intents(
         "search youtube for cats, then dogs"
     ) == [("search_youtube", "cats, then dogs")]
+
+
+def test_detect_intent_recognizes_battery_with_polite_prefix():
+    assert detect_intent("please battery status") == ("battery_status", None)
+
+
+def test_detect_intent_recognizes_wifi_with_polite_prefix():
+    assert detect_intent("please wifi status") == ("wifi_status", None)
